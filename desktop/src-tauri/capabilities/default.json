@@ -1,0 +1,6 @@
+{
+  "identifier": "desktop",
+  "description": "Only the bundled Quoska window may invoke local commands.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

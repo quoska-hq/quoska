@@ -1,0 +1,82 @@
+name: Desktop native checks
+
+on:
+  push:
+    branches: [ci/desktop-native, release/desktop-candidate]
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-native.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      QUOSKA_RELEASE_DIR: ${{ github.workspace }}/packages
+      QUOSKA_RELEASE_URL: https://quoska.de
+      QUOSKA_SIGNING_PUBLIC_KEY: release.pub
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev rpm xvfb xauth xdotool dbus-x11
+      - run: npm ci
+      - run: rustup default stable
+      - run: npm run build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build packages with public update key
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npm run release
+      - name: Install, start and uninstall on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem "$env:QUOSKA_RELEASE_DIR/*/*.exe"
+          ./scripts/check-windows.ps1 -Installer $package.FullName
+      - name: Check DMG, copy and launch on macOS
+        if: runner.os == 'macOS'
+        run: bash scripts/check-macos.sh "$QUOSKA_RELEASE_DIR"/*/*.dmg
+      - name: Open AppImage on Linux and inspect DEB and RPM
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb --info "$QUOSKA_RELEASE_DIR"/*/*.deb
+          rpm -qpi "$QUOSKA_RELEASE_DIR"/*/*.rpm
+          dbus-run-session -- xvfb-run -a bash scripts/check-linux.sh "$QUOSKA_RELEASE_DIR"/*/*.AppImage
+      - name: Hash tested packages
+        shell: bash
+        run: |
+          cd ../packages/*
+          if command -v sha256sum >/dev/null; then sha256sum Quoska-*; else shasum -a 256 Quoska-*; fi
+      - name: Keep candidate packages for local verification and signing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release/desktop-candidate'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: packages/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
