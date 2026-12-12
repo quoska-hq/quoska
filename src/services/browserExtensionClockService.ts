@@ -97,12 +97,16 @@ export async function performBrowserExtensionClockAction(
   supabase: SupabaseClient,
   context: EmployeeContext,
   input: BrowserExtensionClockAction,
+  expectedEntryId?: string,
 ): Promise<ApiResponse<BrowserExtensionStatus>> {
   const activeEntry = await getActiveEntry(
     supabase,
     context.tenantId,
     context.employeeId,
   );
+  if (expectedEntryId && activeEntry?.id !== expectedEntryId) {
+    return failure("Die Stempelung hat sich geändert. Bitte prüfe die aktuelle Zeit.");
+  }
   let error: string | null = null;
 
   if (input.action === "clock-in") {

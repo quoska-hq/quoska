@@ -1,3 +1,4 @@
+import { DesktopAnalyticsOverview } from "@/components/desktop-analytics-overview";
 import Link from "next/link";
 import {
   Activity,
@@ -61,6 +62,7 @@ export function SiteAnalyticsDashboard({ summary }: { summary: SiteAnalyticsSumm
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/app/product-analytics" className="px-3 text-xs underline">Produktübersicht</Link>
           <div className="flex border border-slate-900/15 bg-white p-1">
+          <a href="#desktop" className="px-3 text-xs underline">Desktop-App</a>
             {PERIODS.map((days) => (
               <Link
                 key={days}
@@ -85,6 +87,7 @@ export function SiteAnalyticsDashboard({ summary }: { summary: SiteAnalyticsSumm
         )}
       />
 
+      {summary.desktop && <DesktopAnalyticsOverview rows={summary.desktop} days={summary.days} />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={<Users />} label="Besuchertage" value={formatNumber(summary.visitors)} note={`${summary.todayVisitors} heute`} />
         <MetricCard icon={<Eye />} label="Seitenaufrufe" value={formatNumber(summary.pageviews)} note={`${summary.todayPageviews} heute`} />

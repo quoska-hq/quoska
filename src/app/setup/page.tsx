@@ -1,5 +1,7 @@
 "use client";
 
+import { updateOwnProfile } from "@/lib/own-time-tracking";
+
 import { saveContactPreference } from "@/lib/contact-preferences";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -27,10 +29,10 @@ import { SetupReviewStep } from "@/components/setup-review-step";
 import { SetupVerifyEmailStep } from "@/components/setup-verify-email-step";
 import { SetupLoadingState } from "@/components/setup-loading-state";
 import { trackMarketingSignupProgress } from "@/lib/marketing-analytics";
+import { SetupCompletion } from "@/components/setup-desktop-step";
+import { useDesktopOffer } from "@/components/marketing/desktop-offer";
 import { SetupProgress } from "@/components/setup-progress";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PartyPopper } from "lucide-react";
 import { getLocalToday } from "@/config/client/date-utils";
 
 type SetupStep = OnboardingDraftStep | "verify" | "done";
@@ -38,6 +40,7 @@ type SetupStep = OnboardingDraftStep | "verify" | "done";
 export default function SetupPage() {
   const router = useRouter();
   const [step, setStep] = useState<SetupStep>("profile");
+  const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -53,6 +56,9 @@ export default function SetupPage() {
   const [company, setCompany] = useState<SetupCompanyInput>({ companyName: "", bundesland: "" });
   const [schedule, setSchedule] = useState<WorkSchedule>({ ...DEFAULT_WORK_SCHEDULE });
   const [invites, setInvites] = useState<OnboardingInvite[]>([]);
+
+  // Prefetch during onboarding. Completing the company setup never depends on a download.
+  const candidate = useDesktopOffer(ready && profile.timeTrackingEnabled !== false);
 
   useEffect(() => {
     async function loadSetup() {
@@ -147,35 +153,30 @@ export default function SetupPage() {
   function goTo(next: SetupStep) {
     setError(null);
     setStep(next);
+    window.scrollTo(0, 0);
   }
 
-  async function updateOwnProfile(body: Record<string, unknown>) {
-    const response = await fetch("/api/v1/employees/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const result = await response.json();
-    if (!response.ok || result.error) {
-      throw new Error(result.error || "Profil konnte nicht gespeichert werden.");
-    }
-  }
 
   async function onSubmitProfile(data: SetupProfileInput) {
     setProfile(data);
-    persistDraft("company", { profile: data });
-    goTo("company");
+    const next = editing ? "review" : "company";
+    persistDraft(next, { profile: data });
+    goTo(next);
   }
 
   async function onSubmitCompany(data: SetupCompanyInput) {
     setCompany(data);
-    persistDraft("schedule", { company: data });
-    goTo("schedule");
+    const next = editing ? "review" : "schedule";
+    persistDraft(next, { company: data });
+    goTo(next);
   }
 
   async function onSubmitSchedule() {
-    persistDraft("invite", { schedule });
-    goTo("invite");
+    if (invites.length && !editing) return goTo("invite");
+    const { data: { user } } = await createClient().auth.getUser();
+    const verify = !user || (process.env.NODE_ENV === "production" && !user.email_confirmed_at);
+    persistDraft("review", { schedule, awaitingVerification: verify });
+    goTo(verify ? "verify" : "review");
   }
 
   async function onContinueInvites() {
@@ -230,6 +231,7 @@ export default function SetupPage() {
       if (contactConsent) await saveContactPreference(true, "setup");
       await updateOwnProfile({ ...profile, workSchedule: schedule });
 
+
       const companyResponse = await fetch("/api/v1/tenants/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -282,48 +284,42 @@ export default function SetupPage() {
   if (!ready) return <SetupLoadingState failed={loadFailed} />;
 
   return (
-    <div className="flex min-h-screen items-start justify-center bg-[#f5f3ee] px-4 pb-10 pt-[clamp(2rem,8vh,5rem)]">
+    <div className="flex min-h-screen items-start justify-center bg-[#f5f3ee] px-4 pb-10 pt-[clamp(1rem,4vh,3rem)]">
       <Card className="w-full max-w-2xl border-t-2 border-t-slate-950 shadow-sm">
         <CardContent className="p-6 sm:p-8">
-          <div className="mb-7 text-center">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#6658d3]">Quoska einrichten</p>
-            <h1 className="font-serif text-3xl font-medium tracking-[-0.035em]">Willkommen bei Quoska</h1>
-            <p className="mt-1 text-sm text-muted-foreground">In wenigen Schritten ist deine Zeiterfassung startklar.</p>
-          </div>
-
-          <SetupProgress currentStep={step} />
-
+          {step === "done" ? (
+            <SetupCompletion
+              candidate={candidate}
+              forTeam={profile.timeTrackingEnabled === false}
+              onContinue={() => router.push(profile.timeTrackingEnabled === false ? "/app/dashboard" : "/app/clock")}
+              onInvite={() => router.push("/app/employees")}
+            />
+          ) : (
+            <SetupProgress currentStep={step} />
+          )}
           {step === "profile" && (
             <SetupProfileStep initialData={profile} email={email} onSubmit={onSubmitProfile} loading={loading} error={error} />
           )}
           {step === "company" && (
-            <CompanyStep initialData={company} onSubmit={onSubmitCompany} onBack={() => goTo("profile")} loading={loading} error={error} />
+            <CompanyStep initialData={company} onSubmit={onSubmitCompany} onBack={() => goTo(editing ? "review" : "profile")} loading={loading} error={error} />
           )}
           {step === "schedule" && (
-            <SetupScheduleStep schedule={schedule} setSchedule={setSchedule} onSubmit={onSubmitSchedule} onBack={() => goTo("company")} loading={loading} error={error} />
+            <SetupScheduleStep forTeam={profile.timeTrackingEnabled === false} schedule={schedule} setSchedule={setSchedule} onSubmit={onSubmitSchedule} onBack={() => goTo(editing ? "review" : "company")} loading={loading} error={error} />
           )}
           {step === "invite" && (
             <InviteStep invites={invites} setInvites={setInvites} onSubmit={onContinueInvites} onBack={() => goTo("schedule")} loading={loading} error={error} />
           )}
           {step === "review" && (
-            <SetupReviewStep contactConsent={contactConsent} onContactConsentChange={setContactConsent} profile={profile} company={company} schedule={schedule} invites={invites} onBack={() => goTo("invite")} onConfirm={finishSetup} loading={loading} error={error} />
+            <SetupReviewStep contactConsent={contactConsent} onContactConsentChange={setContactConsent} profile={profile} company={company} schedule={schedule} invites={invites} onEdit={(target) => { setEditing(true); goTo(target); }} onBack={() => { setEditing(false); goTo(invites.length ? "invite" : "schedule"); }} onConfirm={finishSetup} loading={loading} error={error} />
           )}
           {step === "verify" && (
             <SetupVerifyEmailStep
               email={email}
               onBack={() => {
-                persistDraft("review", { awaitingVerification: false });
-                goTo("review");
+                persistDraft("schedule", { awaitingVerification: false });
+                goTo("schedule");
               }}
             />
-          )}
-          {step === "done" && (
-            <div className="space-y-4 text-center">
-              <PartyPopper className="mx-auto size-10 text-amber-500" />
-              <h2 className="text-lg font-semibold">Alles eingerichtet!</h2>
-              <p className="text-sm text-muted-foreground">Dein Profil, deine Arbeitswoche und deine Firma sind gespeichert.</p>
-              <Button className="w-full" onClick={() => router.push("/app/dashboard")}>Zum Dashboard →</Button>
-            </div>
           )}
         </CardContent>
       </Card>

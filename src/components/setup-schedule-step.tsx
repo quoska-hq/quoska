@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { totalScheduleMinutes, type WorkSchedule } from "@/types/work-schedule";
 
 interface SetupScheduleStepProps {
+  forTeam?: boolean;
   schedule: WorkSchedule;
   setSchedule: (schedule: WorkSchedule) => void;
   onSubmit: () => Promise<void>;
@@ -16,6 +17,7 @@ interface SetupScheduleStepProps {
 }
 
 export function SetupScheduleStep({
+  forTeam = false,
   schedule,
   setSchedule,
   onSubmit,
@@ -30,7 +32,9 @@ export function SetupScheduleStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">Deine Arbeitswoche</h2>
+        <h2 className="text-lg font-semibold">{forTeam ? "Arbeitswoche deines Teams" : "Deine Arbeitswoche"}</h2>
+        {!forTeam && <p className="mt-1 text-sm text-muted-foreground">Daraus berechnet Quoska deine Sollzeit. Für neue Teammitglieder kannst du die Vorgabe später ändern.</p>}
+        {forTeam && <p className="mt-1 text-sm text-muted-foreground">Diese Vorgabe gilt für neue Mitarbeitende. Einzelne Arbeitswochen kannst du später anpassen.</p>}
       </div>
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

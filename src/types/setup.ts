@@ -3,6 +3,7 @@ import { TEAM_SIZES } from "@/types/onboarding";
 import { workScheduleSchema } from "@/types/work-schedule";
 
 export const setupProfileSchema = z.object({
+  timeTrackingEnabled: z.boolean().optional(),
   firstName: z.string().trim().min(1, "Vorname ist erforderlich"),
   lastName: z.string().trim().min(1, "Nachname ist erforderlich"),
   employmentStartDate: z.string().regex(

@@ -8,6 +8,15 @@ const config = [
   js.configs.recommended,
   ...nextConfig,
   {
+    files: ["desktop/**/*.{ts,tsx}"],
+    plugins: { "@typescript-eslint": ts },
+    rules: {
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": "error",
+      "@next/next/no-img-element": "off",
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
     languageOptions: {
       parser: tsParser,
@@ -71,6 +80,7 @@ ignores: [
       "node_modules/**",
       "dist/**",
       "browser-extension/dist/**",
+      "desktop/dist/**", "desktop/src-tauri/**", "desktop/test-results/**",
       "build/**",
       ".next/**",
       ".next-e2e/**",

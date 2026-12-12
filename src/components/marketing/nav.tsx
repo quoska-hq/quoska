@@ -1,9 +1,11 @@
+import { DesktopShortcut } from "./desktop-offer";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
+  { href: "/download", label: "Download" },
   { href: "/funktionen", label: "Funktionen" },
   { href: "/#ablauf", label: "Ablauf" },
   { href: "/sicherheit", label: "Sicherheit" },
@@ -43,11 +45,11 @@ export function MarketingNav({
         {variant === "default" && (
           <>
             <nav className="hidden items-center gap-1 md:flex">
-              {NAV_LINKS.map((link) => (
+              {NAV_LINKS.map((link) => link.href === "/download" ? <DesktopShortcut key={link.href} /> : (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-[#5145ad]"
+                  className="px-2 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-[#5145ad]"
                 >
                   {link.label}
                 </Link>
@@ -84,7 +86,7 @@ export function MarketingNav({
               </summary>
               <div className="fixed inset-x-0 top-16 border-t border-slate-900/10 bg-[#f5f3ee] shadow-[0_18px_40px_rgba(15,23,42,0.10)]">
                 <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-3 sm:px-6">
-                  {NAV_LINKS.map((link) => (
+                  {NAV_LINKS.map((link) => link.href === "/download" ? <DesktopShortcut key={link.href} /> : (
                     <Link
                       key={link.href}
                       href={link.href}

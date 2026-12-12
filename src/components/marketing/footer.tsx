@@ -12,6 +12,7 @@ const FOOTER_LINKS = [
       { href: "/#ablauf", label: "Ablauf" },
       { href: "/preise", label: "Preise" },
       { href: "/alternativen", label: "Alternativen" },
+      { href: "/download", label: "Desktop-App herunterladen" },
       { href: "/browser-erweiterung", label: "Chrome-Erweiterung" },
       { href: "/projektzeiterfassung", label: "Projektzeiterfassung" },
       { href: "/sicherheit", label: "Sicherheit" },

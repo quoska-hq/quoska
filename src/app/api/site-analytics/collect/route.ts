@@ -1,3 +1,4 @@
+import { countDesktopEvent, desktopWebMetric } from "@/services/desktopAnalyticsService";
 import { NextResponse } from "next/server";
 import { getNowIso } from "@/config/server/timestamps";
 import { isSiteAnalyticsEnabled } from "@/config/server/site-analytics-access";
@@ -29,10 +30,15 @@ export async function POST(request: Request) {
     const userAgent = request.headers.get("user-agent") ?? "";
     if (isLikelyBot(userAgent)) return response;
 
+    const input = await request.json() as Record<string, unknown>;
+    if (typeof input.desktopEvent === "string") {
+      const metric = desktopWebMetric(input);
+      if (metric) countDesktopEvent(request.headers, metric);
+      return response;
+    }
     const ip = extractClientIp(request.headers);
     if (!ip) return response;
 
-    const input = await request.json() as Record<string, unknown>;
     const nowIso = getNowIso();
     if (typeof input.marketingEvent === "string") {
       const marketingEvent = buildMarketingEvent({

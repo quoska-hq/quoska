@@ -87,6 +87,7 @@ export function CompanyStep({ initialData, onSubmit, onBack, loading, error }: C
             ))}
           </SelectContent>
         </Select>
+        <p className="text-xs text-muted-foreground">Das Bundesland bestimmt, welche Feiertage für deine Firma gelten.</p>
         {errors.bundesland && (
           <p className="text-xs text-destructive">
             {errors.bundesland.message}

@@ -1,15 +1,21 @@
 "use client";
 
+import { invitationSeen, useDesktopOffer } from "@/components/marketing/desktop-offer";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Puzzle, ShieldCheck, X } from "lucide-react";
 import type { ApiResponse } from "@/types/api";
 import type { BrowserExtensionPromotionStatus } from "@/types/browser-extension";
+import { useOwnTimeTracking } from "@/hooks/use-own-time-tracking";
 
 const QUERY_KEY = ["browserExtensionPromotion"] as const;
 
 export function BrowserExtensionDashboardPromo() {
+
+  const desktop = useDesktopOffer();
+  const tracking = useOwnTimeTracking();
   const [closed, setClosed] = useState(false);
   const promotion = useQuery({
     queryKey: QUERY_KEY,
@@ -31,7 +37,8 @@ export function BrowserExtensionDashboardPromo() {
     }).catch(() => undefined);
   }
 
-  if (closed || !promotion.data?.eligible) return null;
+  if (desktop || invitationSeen()) return null;
+  if (closed || tracking.data?.enabled === false || !promotion.data?.eligible) return null;
 
   return (
     <aside

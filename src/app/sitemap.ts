@@ -15,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: base, lastModified: "2026-09-20" },
     { url: `${base}/funktionen`, lastModified: "2026-09-20" },
     { url: `${base}/ueber-uns`, lastModified: "2026-09-02" },
+    { url: `${base}/download`, lastModified: "2026-12-12" },
     { url: `${base}/browser-erweiterung`, lastModified: "2026-08-25" },
     { url: `${base}/preise`, lastModified: "2026-09-20" },
     { url: `${base}/sicherheit`, lastModified: "2026-08-11" },

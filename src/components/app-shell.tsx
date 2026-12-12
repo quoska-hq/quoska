@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useSupabase } from "@/providers/supabase-provider";
+import { DesktopInvitation } from "@/components/marketing/desktop-download";
+import { useOwnTimeTracking } from "@/hooks/use-own-time-tracking";
 import { Sidebar } from "@/components/sidebar";
 import { BottomNav } from "@/components/bottom-nav";
 import { AppHeader } from "@/components/app-header";
@@ -17,6 +19,11 @@ interface AppShellProps {
   userName: string;
   isAnalyticsAdmin: boolean;
   children: ReactNode;
+}
+
+function DesktopPrompt() {
+  const { data } = useOwnTimeTracking();
+  return data?.enabled ? <DesktopInvitation /> : null;
 }
 
 export function AppShell({ role, userName, isAnalyticsAdmin, children }: AppShellProps) {
@@ -78,6 +85,7 @@ export function AppShell({ role, userName, isAnalyticsAdmin, children }: AppShel
 
       {/* Live clock timer in the browser tab title (display only) */}
       <ClockTabTitle />
+      {(pathname === "/app/dashboard" || pathname === "/app/clock") && <DesktopPrompt />}
       <FeedbackInvitation />
 
       <BottomNav

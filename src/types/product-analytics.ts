@@ -17,7 +17,13 @@ export interface ProductEntry {
 }
 export interface ProductActivity { tenant_id: string; created_at: string }
 export interface ProductPayment { tenantId: string; at: string }
+export interface OnboardingOutcome {
+  id: string; started_at: string; self_tracking: boolean;
+  clocked: boolean; invited: boolean; connected: boolean; returned: boolean;
+}
+type ObservedCount = { count: number; eligible: number };
 export interface ProductData {
+  onboarding?: OnboardingOutcome[];
   tenants: ProductTenant[]; employees: ProductEmployee[]; accounts: ProductAccount[];
   entries: ProductEntry[]; projects: ProductActivity[]; payments?: ProductPayment[];
 }
@@ -47,6 +53,7 @@ export interface TenantOverview {
   daysThisWeek: number; daysPreviousWeek: number; stale: number; plannedTeamSize?: PlannedTeamSize | null;
 }
 export interface ProductOverview {
+  onboarding?: { setups: number; clocked: ObservedCount; invited: ObservedCount; connected: ObservedCount; returned: ObservedCount };
   at: string; today: string; weekStart: string; previousWeekStart: string;
   totals: { companies: number; usableAccounts: number; invitations: number; blocked: number;
     incompleteSignups: number; activated: number; paidPlans: number; stale: number };

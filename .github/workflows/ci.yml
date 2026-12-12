@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, release/desktop-candidate]
   pull_request:
 
 permissions:
@@ -189,6 +189,8 @@ jobs:
           test -n "$TEST_DB_CONTAINER"
           docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/project-weekly-targets.sql
           docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/clock-project-switch.sql
+          docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/desktop-contacts.sql
+          docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/onboarding-outcomes.sql
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

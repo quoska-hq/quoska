@@ -45,15 +45,15 @@ export function BrowserExtensionConnectionsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <MonitorSmartphone className="size-4 text-[#6658d3]" />
-          Browser-Erweiterungen
+          Browser-Erweiterungen und Desktop
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex gap-2 text-sm leading-6 text-muted-foreground">
           <ShieldCheck className="mt-1 size-4 shrink-0 text-emerald-600" />
           <p>
-            Hier kannst du aktive Erweiterungen prüfen und verlorene oder nicht
-            mehr verwendete Browser-Verbindungen sofort widerrufen.
+            Hier kannst du verbundene Geräte prüfen und verlorene oder nicht
+            mehr verwendete Verbindungen sofort widerrufen.
           </p>
         </div>
 
@@ -106,7 +106,7 @@ export function BrowserExtensionConnectionsCard() {
             >
               <div>
                 <p className="text-sm font-semibold text-slate-950">
-                  {connection.lastUsedAt
+                  {connection.extensionId === "desktop" ? "Quoska Desktop" : connection.lastUsedAt
                     ? "Quoska Browser-Erweiterung"
                     : "Freigabe noch nicht abgeschlossen"}
                   {" · "}{connection.employeeName}
@@ -114,10 +114,10 @@ export function BrowserExtensionConnectionsCard() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   {connection.lastUsedAt
                     ? `Verbunden ${formatDateTimeDE(connection.createdAt)} Uhr · Zuletzt aktiv ${formatDateTimeDE(connection.lastUsedAt)} Uhr`
-                    : `Freigegeben ${formatDateTimeDE(connection.createdAt)} Uhr · Von der Erweiterung noch nicht bestätigt`}
+                    : `Freigegeben ${formatDateTimeDE(connection.createdAt)} Uhr · Vom Gerät noch nicht bestätigt`}
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                  ID {connection.extensionId.slice(0, 8)}…{connection.extensionId.slice(-6)}
+                  ID {connection.extensionId === "desktop" ? connection.id.slice(0, 8) : connection.extensionId.slice(0, 8) + "…" + connection.extensionId.slice(-6)}
                 </p>
               </div>
               <Button

@@ -1,3 +1,5 @@
+import { countDesktopEvent } from "@/services/desktopAnalyticsService";
+import { desktopExchange } from "@/types/desktop";
 import { NextResponse } from "next/server";
 import { isAllowedBrowserExtensionRedirect } from "@/config/server/browser-extension";
 import {
@@ -13,8 +15,10 @@ import {
 
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
-  const parsed = browserExtensionTokenExchangeSchema.safeParse(body);
-  if (!parsed.success || !isAllowedBrowserExtensionRedirect(parsed.data.redirectUri)) {
+  const desktop = new URL(request.url).searchParams.get("client") === "desktop";
+  const schema = desktop ? desktopExchange : browserExtensionTokenExchangeSchema;
+  const parsed = schema.safeParse(body);
+  if (!parsed.success || (!desktop && !isAllowedBrowserExtensionRedirect(parsed.data.redirectUri))) {
     return NextResponse.json<ApiResponse<BrowserExtensionTokenResponse>>(
       { data: null, error: "Ungültige Verbindungsdaten." },
       { status: 400 },
@@ -22,6 +26,7 @@ export async function POST(request: Request) {
   }
 
   const result = await exchangeBrowserExtensionAuthorizationCode(parsed.data);
+  if (desktop && result.data) countDesktopEvent(request.headers, {source:"app", platform:"all", event:"connected"});
   return NextResponse.json<ApiResponse<BrowserExtensionTokenResponse>>(result, {
     status: result.data ? 201 : 400,
     headers: { "Cache-Control": "no-store" },

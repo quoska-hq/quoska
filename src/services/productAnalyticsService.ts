@@ -1,3 +1,4 @@
+import { onboardingOutcomes } from "@/services/onboardingOutcomes";
 import { createAdminClient } from "@/config/supabase/server";
 import { serverEnv } from "@/config/env";
 import { productTenantKey, productEmployeeKey } from "@/config/server/product-analytics-key";
@@ -109,6 +110,7 @@ export function buildProductOverview(
       inPeriod(weekStart, shiftProductDay(today, 1), "Laufende Woche · unvollständig"),
       inPeriod(previousWeekStart, weekStart, "Letzte vollständige Woche"),
       inPeriod(shiftProductDay(previousWeekStart, -7), previousWeekStart, "Vorherige vollständige Woche")],
+    onboarding: onboardingOutcomes(data.onboarding, tenantIds, now),
     activation: buildProductActivation({ ...data, tenants, entries, employees: data.employees.filter(e => tenantIds.has(e.tenant_id)) }, today, actions, tenantKey),
     cohorts, tenants: rows, accounts: accountRows, actions };
 }

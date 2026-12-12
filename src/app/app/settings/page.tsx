@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getWeekBoundsForOffset } from "@/config/client/date-utils";
 import { ContactPreferencesCard } from "@/components/contact-preferences-card";
 import { BillingCard } from "@/components/billing-card";
+import { OwnTimeTrackingCard } from "@/components/own-time-tracking-choice";
 import { BrowserExtensionConnectionsCard } from "@/components/browser-extension-connections-card";
 import { TimeTrackingSettingsCard } from "@/components/time-tracking-settings-card";
 import { TimeImportCard } from "@/components/time-import-card";
@@ -125,6 +126,7 @@ export default function SettingsPage() {
 
         {(isAdmin || authInfo?.role === "manager") && <TimeImportCard />}
 
+        {isAdmin && <OwnTimeTrackingCard />}
         <BrowserExtensionConnectionsCard />
         <FeedbackSettingsCard />
         <ContactPreferencesCard />

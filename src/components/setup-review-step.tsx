@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateFullDE } from "@/config/client/date-utils";
 import { ContactConsentField } from "@/components/contact-consent-field";
 import { TEAM_SIZE_LABELS } from "@/types/onboarding";
 import type { SetupCompanyInput, SetupProfileInput } from "@/types/setup";
@@ -23,6 +24,7 @@ interface SetupReviewStepProps {
   company: SetupCompanyInput;
   schedule: WorkSchedule;
   invites: InviteSummary[];
+  onEdit: (step: "profile" | "company" | "schedule" | "invite") => void;
   onBack: () => void;
   onConfirm: () => Promise<void>;
   loading: boolean;
@@ -36,7 +38,7 @@ export function SetupReviewStep({
   company,
   schedule,
   invites,
-  onBack,
+  onBack, onEdit,
   onConfirm,
   loading,
   error,
@@ -50,32 +52,42 @@ export function SetupReviewStep({
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      <dl className="divide-y border border-slate-200 text-sm">
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Name</dt><dd className="font-medium">{profile.firstName} {profile.lastName}</dd></div>
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Eintritt</dt><dd className="font-medium">{formatDate(profile.employmentStartDate)}</dd></div>
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Startsaldo</dt><dd className="font-medium">{formatHours(profile.initialOvertimeHours)}</dd></div>
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Firma</dt><dd className="font-medium">{company.companyName}</dd></div>
-        {company.plannedTeamSize && <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Geplantes Team</dt><dd className="font-medium">{TEAM_SIZE_LABELS[company.plannedTeamSize]}</dd></div>}
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Bundesland</dt><dd className="font-medium">{getBundeslandLabel(company.bundesland)}</dd></div>
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Arbeitszeit</dt><dd className="font-medium">{formatWorkMinutes(totalScheduleMinutes(schedule))}/Woche</dd></div>
-        <div className="grid grid-cols-[8rem_1fr] gap-3 px-4 py-3"><dt className="text-slate-500">Einladungen</dt><dd className="font-medium">{invites.length === 0 ? "Keine – kann später erfolgen" : invites.map((invite) => `${invite.firstName} ${invite.lastName}`).join(", ")}</dd></div>
+      <dl className="divide-y rounded-md border border-slate-200 text-sm">
+        {(["profile", "company", "schedule", "invite"] as const).map((key, index) => {
+          if (key === "invite" && !invites.length) return null;
+          const name = ["Profil", "Firma", "Arbeitszeit", "Einladungen"][index];
+          return <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-3">
+            <dt className="text-xs font-medium text-slate-500">{name}</dt>
+            <dd className="col-start-1 mt-1 min-w-0 break-words leading-6">
+              {key === "profile" && <>
+                <strong>{profile.firstName} {profile.lastName}</strong><br />
+                {profile.timeTrackingEnabled === false ? <span>Nur das Team verwalten</span> : <>
+                  Selbst erfassen ab <span>{formatDateFullDE(profile.employmentStartDate)}</span>
+                  {profile.initialOvertimeHours !== 0 && <> · Startsaldo <span>{formatHours(profile.initialOvertimeHours)}</span></>}
+                </>}
+              </>}
+              {key === "company" && <><strong>{company.companyName}</strong> · <span>{getBundeslandLabel(company.bundesland)}</span>{company.plannedTeamSize && " · " + TEAM_SIZE_LABELS[company.plannedTeamSize]}</>}
+              {key === "schedule" && <><strong>{formatWorkMinutes(totalScheduleMinutes(schedule))}/Woche</strong> · {Object.values(schedule).filter(Boolean).length} Arbeitstage</>}
+              {key === "invite" && invites.map((invite, i) => <p key={i}>{invite.firstName} {invite.lastName} · {invite.email}</p>)}
+            </dd>
+            <dd className="col-start-2 row-start-1 row-span-2">
+              <button type="button" className="min-h-10 text-sm font-medium text-[#5145ad] hover:underline" disabled={loading} onClick={() => onEdit(key)} aria-label={name + " ändern"}>Ändern</button>
+            </dd>
+          </div>;
+        })}
       </dl>
+      {invites.length === 0 && <p className="text-sm text-slate-600">Du kannst dein Team direkt nach der Einrichtung einladen.</p>}
 
       <ContactConsentField checked={contactConsent} onChange={onContactConsentChange} disabled={loading} />
 
       <div className="flex gap-2">
-        <Button variant="outline" className="flex-1" onClick={onBack}>Zurück</Button>
+        <Button variant="outline" disabled={loading} onClick={onBack}>Zurück</Button>
         <Button className="flex-1" onClick={() => void onConfirm()} disabled={loading}>
           {loading ? "Wird eingerichtet…" : "Einrichtung abschließen"}
         </Button>
       </div>
     </div>
   );
-}
-
-function formatDate(value: string): string {
-  const [year, month, day] = value.split("-");
-  return `${day}.${month}.${year}`;
 }
 
 function formatHours(value: number): string {

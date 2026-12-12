@@ -62,6 +62,7 @@ test.describe("Setup Wizard", () => {
     await page.getByLabel("Vorname").fill("Erika");
     await page.getByLabel("Nachname").fill("Gründerin");
     await page.getByLabel("Eintrittsdatum").fill("15.01.2026");
+    await page.getByText("Plus- oder Minusstunden übernehmen").click();
     await page.getByLabel("Überstunden-Startsaldo").fill("2.5");
     await page.getByRole("button", { name: "Weiter" }).click();
 
@@ -79,9 +80,6 @@ test.describe("Setup Wizard", () => {
     await expect(page.getByText("32 Std./Woche")).toBeVisible();
     await page.getByRole("button", { name: "Weiter" }).click();
 
-    // Invitations are explicitly optional.
-    await expect(page.getByText(/diesen schritt überspringen/i)).toBeVisible();
-    await page.getByRole("button", { name: /ohne einladungen weiter/i }).click();
 
     // Review makes the important defaults visible before persisting setup_complete.
     await expect(page.getByRole("heading", { name: "Alles richtig?" })).toBeVisible();
@@ -93,12 +91,12 @@ test.describe("Setup Wizard", () => {
     await expect(page.getByText("+2,5 Std.")).toBeVisible();
     await expect(page.getByText("Nordrhein-Westfalen")).toBeVisible();
     await expect(page.getByText("32 Std./Woche")).toBeVisible();
-    await expect(page.getByText(/keine.*kann später erfolgen/i)).toBeVisible();
+    await expect(page.getByText(/team direkt nach der einrichtung einladen/i)).toBeVisible();
     await page.getByRole("button", { name: /einrichtung abschließen/i }).click();
 
     await expect(page.getByRole("heading", { name: "Alles eingerichtet!" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: /dashboard/i }).click();
-    await expect(page).toHaveURL(/\/app\/dashboard/, { timeout: 10_000 });
+    await page.getByRole("button", { name: /zur stempeluhr/i }).click();
+    await expect(page).toHaveURL(/\/app\/clock/, { timeout: 10_000 });
 
     const { data: employee, error } = await adminClient
       .from("employees")
@@ -179,7 +177,7 @@ test.describe("Setup Wizard", () => {
     await expect(page.getByLabel("Nachname")).toHaveValue("Entwurf");
   });
 
-  test("shows the free-plan team limit after profile, company and schedule", async ({ page }) => {
+  test("returns from a targeted correction to the review without an invite detour", async ({ page }) => {
     const email = testEmail("limit");
     await registerFounder(page, email);
 
@@ -192,7 +190,12 @@ test.describe("Setup Wizard", () => {
     await page.getByRole("button", { name: "Weiter" }).click();
     await page.getByRole("button", { name: "Weiter" }).click();
 
-    await expect(page.getByText(/max.*2 weitere/i)).toBeVisible();
+    await expect(page.getByText("Schritt 4 von 4")).toBeVisible();
+    await page.getByRole("button", { name: "Firma ändern" }).click();
+    await page.getByLabel("Firmenname").fill("Korrigierte Firma");
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByText("Korrigierte Firma")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Alles richtig?" })).toBeVisible();
   });
 
   test("accepts hours and minutes while rejecting an impossible one-day week", async ({ page }) => {
@@ -253,9 +256,6 @@ test.describe("Setup Wizard", () => {
     await page.getByRole("option", { name: /hamburg/i }).click();
     await page.getByRole("button", { name: "Weiter" }).click();
     await page.getByRole("button", { name: "Weiter" }).click();
-    await page.getByRole("button", { name: /ohne einladungen weiter/i }).click();
-    await page.getByRole("button", { name: /einrichtung abschließen/i }).click();
-
     await expect(page.getByRole("heading", { name: /e-mail bestätigen/i })).toBeVisible();
     await expect(page).toHaveURL(/\/setup/);
     const awaitingVerification = await page.evaluate(() => {

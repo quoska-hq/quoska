@@ -18,6 +18,7 @@ export default defineConfig({
       NODE_ENV: "test",
     },
     exclude: [
+      "desktop/tests/**",
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",

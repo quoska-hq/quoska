@@ -4,6 +4,7 @@
 .next-e2e
 .next-marketing
 node_modules
+desktop
 npm-debug.log*
 .env
 .env.*

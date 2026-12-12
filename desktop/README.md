@@ -9,7 +9,7 @@ Der Autostart öffnet das Fenster und startet keine Arbeitszeit.
 ## Lokal starten
 
 1. Im Projektstamm den [lokalen Quoska-Server](../README.md#schnellstart)
-   einschließlich Migration `047_desktop_contacts.sql` starten. Bei einer bestehenden
+   einschließlich Migration `048_onboarding_outcomes.sql` starten. Bei einer bestehenden
    **lokalen** Supabase-Instanz die fehlenden Migrationen mit
    `npx supabase migration up --local` einspielen.
 2. Node.js 24+, Rust stable und die
@@ -125,7 +125,7 @@ export QUOSKA_RELEASE_URL=http://127.0.0.1:3000
 2. Für den Build `TAURI_SIGNING_PRIVATE_KEY` auf den absoluten Dateipfad des
    privaten Schlüssels setzen. Das Passwort über die geschützte Umgebung
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` bereitstellen. Auf jedem Zielsystem
-   `npm run release -- 0.1.2` ausführen. Für beide Mac-Architekturen jeweils
+   `npm run release -- 0.1.3` ausführen. Für beide Mac-Architekturen jeweils
    den passenden Rust-Targetnamen als weiteres Argument übergeben. Die
    Versionsordner von getrennten Builds in einem Verzeichnis zusammenführen.
 3. Pakete testen. Auf dem Mac prüft `bash scripts/check-macos.sh /pfad/Quoska.dmg`
@@ -133,7 +133,7 @@ export QUOSKA_RELEASE_URL=http://127.0.0.1:3000
    Für signierte Auslieferungen prüft `--distribution` zusätzlich Gatekeeper
    und das angeheftete Notarisierungsticket. Das ersetzt keine Sichtprüfung.
 4. Erst danach im gewünschten lokalen Paketverzeichnis mit
-   `npm run release:select -- 0.1.2` die Version auswählen. Das Skript
+   `npm run release:select -- 0.1.3` die Version auswählen. Das Skript
    kontrolliert die Paketliste und die Versionsangabe der Signatur und ersetzt
    `current.txt` atomar. Es lädt keine Dateien hoch. Der Webserver liefert
    die Auswahl unter `/download` und `/api/desktop/update` aus. Ein zuvor
@@ -144,9 +144,28 @@ export QUOSKA_RELEASE_URL=http://127.0.0.1:3000
    bereits aktualisierte Clients erfolgt über einen korrigierten Build mit
    höherer Version.
 
-Für eine öffentliche Verteilung eine HTTPS-Adresse, ein separates dauerhaftes
-Signaturschlüsselpaar, Windows-Code-Signierung sowie Developer-ID und
-Notarisierung für macOS verwenden. Die URL und der öffentliche Schlüssel sind
+### Verteilung und Herkunft
+
+Der native Workflow prüft Windows x64, Linux x64 und beide Mac-Architekturen
+auf getrennten Rechnern. Die Windows-EXE hat noch keine Authenticode-Signatur.
+macOS verwendet ohne Developer ID eine Ad-hoc-Signatur. Beide Betriebssysteme
+können die Installation blockieren. In diesem Fall bleibt der Browser nutzbar.
+Die Starttests bilden keine Quarantäne nach einem Browser-Download nach.
+
+Für HTTPS-Builds in CI nur `QUOSKA_SIGNING_PUBLIC_KEY=release.pub` setzen.
+Die Tests auf `ci/desktop-native` speichern keine Installer. Der Branch
+`release/desktop-candidate` stellt getestete Pakete für einen Tag als
+Build-Artefakte bereit. Vor dem Signieren Revision, Teststatus und die
+SHA-256-Werte aus dem Buildprotokoll mit den heruntergeladenen Dateien
+vergleichen. Die acht Dateien in einem Versionsordner zusammenführen.
+Den privaten Schlüssel und das Passwort ausschließlich lokal setzen.
+`node scripts/select-release.mjs 0.1.3 --sign-only` signiert die Pakete.
+`npm run release:select -- 0.1.3` prüft die Signaturen und wechselt erst
+nach erfolgreicher Prüfung aller Pakete die lokale Auswahl. Die
+Herausgebersignatur des Betriebssystems ist von der Update-Signatur unabhängig.
+
+Für die Verteilung eine HTTPS-Adresse und ein dauerhaftes
+Signaturschlüsselpaar verwenden. Die URL und der öffentliche Schlüssel sind
 im Client fest verankert. Ein Wechsel der Konto-Adresse ändert sie nicht.
 Nur die explizite lokale Testadresse 127.0.0.1 darf HTTP verwenden.
 

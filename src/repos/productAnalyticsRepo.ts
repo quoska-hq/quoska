@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ProductData, ProductAccount } from "@/types/product-analytics";
+import type { ProductData, ProductAccount, OnboardingOutcome } from "@/types/product-analytics";
 
 // System reporting only: callers must authenticate the operator or cron first.
 // Fail on any incomplete source; never turn a database failure into zero customers.
@@ -15,11 +15,12 @@ export async function loadProductData(admin: SupabaseClient, now: string): Promi
       if (data.length < 1000) return result;
     }
   }
-  const [tenants, employees, entries, projects, invoices] = await Promise.all([
+  const [tenants, employees, entries, projects, onboarding, invoices] = await Promise.all([
     rows<ProductData["tenants"][number]>("tenants", "id,name,created_at,plan,setup_complete,planned_team_size,first_report_export_at,stripe_customer_id"),
     rows<ProductData["employees"][number]>("employees", "id,tenant_id,user_id,role,created_at,deleted_at,first_name,last_name,invited_at"),
     rows<ProductData["entries"][number]>("time_entries", "id,tenant_id,created_at,date,entry_source,status,clock_in,clock_out", true),
     rows<ProductData["projects"][number]>("projects", "id,tenant_id,created_at", true),
+    rows<OnboardingOutcome>("onboarding_outcomes", "id,started_at,self_tracking,clocked,invited,connected,returned"),
     rows<PaymentEvidence>("subscription_events", "id,event_type,processed,created_at,customer:payload->>customer,status:payload->>status,amount:payload->>amount_paid,live:payload->>livemode"),
   ]);
   const accounts: ProductAccount[] = [];
@@ -33,7 +34,7 @@ export async function loadProductData(admin: SupabaseClient, now: string): Promi
     })));
     if (data.users.length < 1000) break;
   }
-  return { tenants, employees, accounts, entries, projects, payments: confirmedProductPayments(tenants, invoices) };
+  return { onboarding, tenants, employees, accounts, entries, projects, payments: confirmedProductPayments(tenants, invoices) };
 }
 
 interface PaymentEvidence {

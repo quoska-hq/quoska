@@ -41,6 +41,7 @@ export function createOnboardingDraft(email: string): OnboardingDraft {
     version: 1,
     email: email.trim().toLowerCase(),
     profile: {
+      timeTrackingEnabled: true,
       firstName: "",
       lastName: "",
       employmentStartDate: "",
@@ -67,6 +68,7 @@ export function loadOnboardingDraft(): OnboardingDraft | null {
       ...createOnboardingDraft(parsed.email),
       ...parsed,
       profile: {
+        timeTrackingEnabled: typeof parsed.profile?.timeTrackingEnabled === "boolean" ? parsed.profile.timeTrackingEnabled : true,
         firstName: parsed.profile?.firstName ?? "",
         lastName: parsed.profile?.lastName ?? "",
         employmentStartDate: parsed.profile?.employmentStartDate ?? "",

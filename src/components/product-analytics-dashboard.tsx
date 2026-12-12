@@ -1,3 +1,4 @@
+import { OnboardingOutcomes } from "@/components/onboarding-outcomes";
 import { formatDateFullDE, formatDateTimeDE } from "@/config/client/date-utils";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -32,6 +33,7 @@ export function ProductAnalyticsDashboard({ summary: s, history, operations }: {
       <Metric label="Erste Zeiterfassung / Import" value={s.totals.activated} note={`von ${s.totals.companies} Firmen`} />
       <Metric label="Firmen im Bezahlplan" value={s.totals.paidPlans} note="Tarifstatus; kein Nachweis einer Zahlung" />
     </div>
+    {s.onboarding && <OnboardingOutcomes data={s.onboarding} />}
     <ProductActivationOverview activation={s.activation} />
     <Section title="Was Aufmerksamkeit braucht">
       <p>{s.totals.incompleteSignups} Konten ohne Firmeneinrichtung · {s.totals.stale} seit mehr als 24 Stunden offene Zeiterfassungen.</p>

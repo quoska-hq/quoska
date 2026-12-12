@@ -9,6 +9,10 @@ export function initializeSiteAnalyticsSchema(db: Database.Database): void {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
   db.exec(`
+    CREATE TABLE IF NOT EXISTS desktop_daily_counts (
+      day TEXT NOT NULL, source TEXT NOT NULL, platform TEXT NOT NULL, event TEXT NOT NULL,
+      count INTEGER NOT NULL, PRIMARY KEY (day, source, platform, event)
+    );
     CREATE TABLE IF NOT EXISTS product_action_counts (
       day TEXT NOT NULL, action TEXT NOT NULL, outcome TEXT NOT NULL,
       tenant_key TEXT NOT NULL, count INTEGER NOT NULL,

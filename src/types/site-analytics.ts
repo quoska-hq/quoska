@@ -1,3 +1,4 @@
+import type { DesktopCount } from "./desktop-analytics";
 export type AnalyticsDevice = "desktop" | "tablet" | "mobile";
 
 export interface SiteAnalyticsEventInput {
@@ -53,6 +54,7 @@ export interface MarketingAnalyticsEvent extends MarketingEventInput {
 }
 
 export interface SiteAnalyticsSummary {
+  desktop?: DesktopCount[];
   days: 7 | 30 | 90;
   from: string;
   to: string;

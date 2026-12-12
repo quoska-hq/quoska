@@ -48,6 +48,7 @@ test.describe("owner-only website analytics", () => {
     await expect(page).toHaveURL(/\/app\/site-analytics/);
     await expect(page.getByTestId("site-analytics-dashboard")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Website-Analytics" })).toBeVisible();
+    await expect(page.getByTestId("desktop-analytics")).toContainText("Klickrate in der Einrichtung");
     await expect(page.getByText("/funktionen", { exact: true })).toBeVisible();
     await expect(page.getByText("e2e-test", { exact: true })).toBeVisible();
     await expect(page.getByText("Mobil", { exact: true })).toBeVisible();
@@ -138,6 +139,8 @@ test.describe("owner-only website analytics", () => {
     expect((await page.request.get("/api/v1/product-analytics")).status()).toBe(404);
     await page.goto("/app/product-analytics");
     await expect(page.getByTestId("product-analytics-dashboard")).toHaveCount(0);
+    await page.goto("/app/site-analytics");
+    await expect(page.getByTestId("desktop-analytics")).toHaveCount(0);
   });
 
 });

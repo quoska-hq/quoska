@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DesktopShortcut } from "@/components/marketing/desktop-offer";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type { Role } from "@/types";
@@ -191,6 +192,7 @@ export function Sidebar({ role, userName, isAnalyticsAdmin, onSignOut }: Sidebar
 
       {/* User section */}
       <div className="border-t border-slate-900/15 px-3 py-4">
+        <DesktopShortcut sidebar />
         <Link href="/app/help" className={`mb-3 flex min-h-10 items-center gap-2.5 rounded-sm px-3 text-xs font-medium hover:bg-white/60 hover:text-[#5548ba] ${pathname === "/app/help" ? "bg-white/70 text-[#5548ba]" : "text-slate-500"}`}>
           <MessageSquare className="size-4" />Hilfe &amp; Feedback
         </Link>

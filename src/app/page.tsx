@@ -1,3 +1,4 @@
+import { DesktopInvitation } from "@/components/marketing/desktop-download";
 import type { Metadata } from "next";
 import { MarketingNav } from "@/components/marketing/nav";
 import { MarketingFooter } from "@/components/marketing/footer";
@@ -112,6 +113,7 @@ export default function HomePage() {
     <div className="flex min-h-full flex-col bg-[#f5f3ee]">
       <JsonLd data={jsonLd} />
       <MarketingNav />
+      <DesktopInvitation />
 
       <main className="flex-1">
         <HeroSection />

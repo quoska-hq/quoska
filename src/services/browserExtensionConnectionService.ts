@@ -125,6 +125,7 @@ export async function getBrowserExtensionPromotionStatus(
       .select("id")
       .eq("tenant_id", context.tenantId)
       .eq("employee_id", context.employeeId)
+      .neq("extension_id", "desktop")
       .gt("expires_at", nowIso)
       .is("revoked_at", null)
       .is("deleted_at", null)

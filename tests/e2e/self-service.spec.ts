@@ -17,7 +17,7 @@ test.describe("Self-service activation", () => {
   test("saves optional team intent, preserves a failed draft, hides and restores the guide on mobile", async ({ page }, testInfo) => {
     await loginAs(page, env.adminEmail);
     const guide = page.getByTestId("start-guide");
-    await expect(guide).toContainText("1 von 3 Schritten erledigt");
+    await expect(guide).toContainText("Bereit für deine erste Arbeitszeit?");
     await guide.getByRole("button", { name: "Freiwillig angeben" }).click();
     await guide.getByRole("radio", { name: "4–10 Personen", exact: true }).check();
     await page.route("**/api/v1/onboarding", async route => {
@@ -70,7 +70,7 @@ test.describe("Self-service activation", () => {
     const second = await adminClient.from("tenants").select("first_report_export_at").eq("id", env.tenantId).single();
     expect(second.data).toEqual(first.data);
     await page.reload();
-    await expect(page.getByTestId("start-guide")).toContainText("3 von 3 Schritten erledigt");
+    await expect(page.getByTestId("start-guide")).toContainText("Bereit für deine erste Arbeitszeit?");
   });
 
   test("rejects foreign identity and employee changes, and accepts clearing the answer", async ({ page }) => {
@@ -91,6 +91,7 @@ test.describe("Self-service activation", () => {
     for (let i = 0; i < 2; i++) expect((await page.request.post("/api/v1/product-interest", { data: { action: "upgrade_view" } })).status()).toBe(204);
     await loginAs(page, operator);
     await page.goto("/app/product-analytics");
+    await expect(page.getByTestId("onboarding-outcomes")).toContainText("Desktop-App verbunden");
     await expect(page.getByTestId("product-activation")).toContainText("Vom Einstieg zur Zahlung");
     const response = await page.request.get("/api/v1/product-analytics");
     expect(response.status()).toBe(200);

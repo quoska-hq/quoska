@@ -1,3 +1,4 @@
+import { desktopAuthorization } from "@/types/desktop";
 import { NextResponse } from "next/server";
 import { serverEnv } from "@/config/env";
 import { isAllowedBrowserExtensionRedirect } from "@/config/server/browser-extension";
@@ -22,12 +23,14 @@ export async function POST(request: Request) {
   }
 
   const formData = await request.formData();
-  const parsed = browserExtensionAuthorizationSchema.safeParse({
+  const desktop = new URL(request.url).searchParams.get("client") === "desktop";
+  const schema = desktop ? desktopAuthorization : browserExtensionAuthorizationSchema;
+  const parsed = schema.safeParse({
     redirectUri: formData.get("redirect_uri"),
     state: formData.get("state"),
     codeChallenge: formData.get("code_challenge"),
   });
-  if (!parsed.success || !isAllowedBrowserExtensionRedirect(parsed.data.redirectUri)) {
+  if (!parsed.success || (!desktop && !isAllowedBrowserExtensionRedirect(parsed.data.redirectUri))) {
     return NextResponse.json(
       { data: null, error: "Ungültige Verbindungsanfrage." },
       { status: 400 },

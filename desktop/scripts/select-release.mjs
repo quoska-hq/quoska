@@ -42,7 +42,14 @@ for (const file of pending) {
     execFileSync(
       process.execPath,
       ["node_modules/@tauri-apps/cli/tauri.js", "signer", "sign", "--app-version", version, file],
-      { stdio: "inherit" },
+      {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          TAURI_SIGNING_PRIVATE_KEY: undefined,
+          TAURI_SIGNING_PRIVATE_KEY_PATH: key,
+        },
+      },
     );
   }
   verifyPackage(file, version, publicKey);

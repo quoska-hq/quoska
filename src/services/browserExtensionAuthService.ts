@@ -1,3 +1,4 @@
+import { isDesktopRedirect } from "@/types/desktop";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/config/supabase/server";
 import { getNowIso } from "@/config/server/timestamps";
@@ -93,7 +94,9 @@ export async function exchangeBrowserExtensionAuthorizationCode(input: {
   }
 
   const accessToken = generateBrowserExtensionToken();
-  const extensionId = new URL(consumed.redirect_uri).hostname.split(".")[0];
+  const extensionId = isDesktopRedirect(consumed.redirect_uri)
+    ? "desktop"
+    : new URL(consumed.redirect_uri).hostname.split(".")[0];
   const { data: token, error: tokenError } = await admin
     .from("browser_extension_tokens")
     .insert({
@@ -121,26 +124,28 @@ export async function exchangeBrowserExtensionAuthorizationCode(input: {
 export async function authenticateBrowserExtension(
   request: Request,
   requiredScope: BrowserExtensionScope,
+  desktopOnly = false,
 ): Promise<ApiResponse<BrowserExtensionAuthContext>> {
   const accessToken = getBrowserExtensionBearerToken(request);
   if (!accessToken) return failure("Nicht authentifiziert");
 
   const admin = createAdminClient();
   const nowIso = getNowIso();
-  const { data: token } = await admin
+  const { data: token, error: tokenError } = await admin
     .from("browser_extension_tokens")
-    .select("id, user_id, tenant_id, employee_id, scopes")
+    .select("id, user_id, tenant_id, employee_id, scopes, extension_id")
     .eq("token_hash", hashBrowserExtensionSecret(accessToken))
     .gt("expires_at", nowIso)
     .is("revoked_at", null)
     .is("deleted_at", null)
     .maybeSingle();
 
-  if (!token || !token.scopes?.includes(requiredScope)) {
+  if (tokenError) return failure("Verbindung konnte nicht geprüft werden.");
+  if (!token || (desktopOnly && token.extension_id !== "desktop") || !token.scopes?.includes(requiredScope)) {
     return failure("Nicht authentifiziert");
   }
 
-  const { data: employee } = await admin
+  const { data: employee, error: employeeError } = await admin
     .from("employees")
     .select("id")
     .eq("id", token.employee_id)
@@ -148,6 +153,7 @@ export async function authenticateBrowserExtension(
     .eq("user_id", token.user_id)
     .is("deleted_at", null)
     .maybeSingle();
+  if (employeeError) return failure("Verbindung konnte nicht geprüft werden.");
   if (!employee) return failure("Nicht authentifiziert");
 
   await admin

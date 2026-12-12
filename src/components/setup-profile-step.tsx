@@ -24,6 +24,7 @@ export function SetupProfileStep({
   error,
 }: SetupProfileStepProps) {
   const [firstName, setFirstName] = useState(initialData.firstName);
+  const [timeTrackingEnabled, setTimeTrackingEnabled] = useState(initialData.timeTrackingEnabled ?? true);
   const [lastName, setLastName] = useState(initialData.lastName);
   const [employmentStartDate, setEmploymentStartDate] = useState(
     initialData.employmentStartDate,
@@ -38,6 +39,7 @@ export function SetupProfileStep({
       onSubmit={(event) => {
         event.preventDefault();
         void onSubmit({
+          timeTrackingEnabled,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           employmentStartDate,
@@ -48,7 +50,7 @@ export function SetupProfileStep({
       <div>
         <h2 className="text-lg font-semibold">Dein Profil</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          So sehen dich deine Mitarbeiter später in Quoska.
+          Hier legst du fest, wie du Quoska nutzen möchtest.
         </p>
       </div>
 
@@ -70,7 +72,16 @@ export function SetupProfileStep({
         <Input id="setup-email" value={email} disabled />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Möchtest du selbst Arbeitszeiten erfassen?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button type="button" variant={timeTrackingEnabled ? "default" : "outline"} aria-pressed={timeTrackingEnabled} onClick={() => setTimeTrackingEnabled(true)}>Ja, ich erfasse meine Zeiten</Button>
+          <Button type="button" variant={!timeTrackingEnabled ? "default" : "outline"} aria-pressed={!timeTrackingEnabled} onClick={() => setTimeTrackingEnabled(false)}>Nein, nur das Team verwalten</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Du kannst das später in den Einstellungen ändern.</p>
+      </fieldset>
+
+      {timeTrackingEnabled && <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="setup-employment-start">Eintrittsdatum</Label>
           <GermanDateInput
@@ -81,7 +92,8 @@ export function SetupProfileStep({
           />
           <p className="text-xs text-muted-foreground">Ab diesem Tag wird Sollzeit berechnet.</p>
         </div>
-        <div className="space-y-2">
+        <details className="space-y-2" open={initialData.initialOvertimeHours !== 0}>
+          <summary className="cursor-pointer text-sm font-medium text-[#5145ad]">Plus- oder Minusstunden übernehmen</summary>
           <Label htmlFor="setup-overtime-balance">Überstunden-Startsaldo</Label>
           <div className="relative">
             <Input
@@ -96,9 +108,9 @@ export function SetupProfileStep({
               Stunden
             </span>
           </div>
-          <p className="text-xs text-muted-foreground">Negative Werte sind möglich.</p>
-        </div>
-      </div>
+          <p className="text-xs text-muted-foreground">Ohne Angabe startest du mit 0 Stunden.</p>
+        </details>
+      </div>}
 
       <Button type="submit" className="w-full" disabled={loading || !firstName.trim() || !lastName.trim() || !employmentStartDate}>
         {loading ? "Wird gespeichert…" : "Weiter"}

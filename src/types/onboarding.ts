@@ -15,6 +15,7 @@ export interface StartGuideStatus {
   dismissed: boolean;
   invited: boolean;
   recorded: boolean;
+  ownEntry?: "running" | "paused" | "completed" | null;
   imported: boolean;
   exported: boolean;
 }

@@ -1,3 +1,4 @@
+import { DesktopPrivacy } from "./desktop-privacy";
 import { ContactPrivacy } from "@/components/marketing/contact-privacy";
 import type { Metadata } from "next";
 import { LegalValue } from "@/components/marketing/legal-value";
@@ -208,6 +209,7 @@ export default function DatenschutzPage() {
         ein. „Do Not Track“ und „Global Privacy Control“ werden berücksichtigt.
         Die Messdaten werden nach 180 Tagen automatisch gelöscht.
       </p>
+      <DesktopPrivacy />
       <p>
         Für den zuverlässigen Betrieb erfassen wir außerdem zusammengefasste
         Ergebnisse wichtiger Aktionen wie Anmeldung, Einladung, Import und
