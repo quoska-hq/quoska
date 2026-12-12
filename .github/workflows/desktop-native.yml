@@ -43,6 +43,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev rpm xvfb xauth xdotool dbus-x11
+      - name: Install shared schema dependencies
+        working-directory: .
+        run: npm ci --ignore-scripts --omit=dev --no-audit
       - run: npm ci
       - run: rustup default stable
       - run: npm run build
