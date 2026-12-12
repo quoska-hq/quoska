@@ -20,7 +20,7 @@ app="$work/Quoska.app"
 ditto "$work/volume/Quoska.app" "$app"
 hdiutil detach "$work/volume"
 binary="$app/Contents/MacOS/quoska-desktop"
-lipo -verify_arch "$(uname -m)" "$binary"
+lipo "$binary" -verify_arch "$(uname -m)"
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ -f "${1%.dmg}.app.tar.gz" ]]; then
   mkdir "$work/update"
