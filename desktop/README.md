@@ -1,10 +1,43 @@
 # Quoska Desktop
 
 Die Stempeluhr läuft mit Tauri 2, React und TypeScript auf Windows, macOS und Linux.
-Beim ersten Verbinden öffnet sie den Standardbrowser. Der Autostart bei der
-Benutzeranmeldung ist vorausgewählt und lässt sich in den Einstellungen abschalten.
-Erst nach erfolgreicher Freigabe registriert sich die App beim Betriebssystem.
-Der Autostart öffnet das Fenster und startet keine Arbeitszeit.
+Beim ersten Verbinden öffnet sie den Standardbrowser. Zwei getrennte Schalter
+regeln, ob Quoska bei der Anmeldung am Computer öffnet und ob sie beim
+Verbinden und bei einem neuen App-Start einstempelt. Beide sind für neue
+Verbindungen vorausgewählt und später in den Einstellungen änderbar.
+Vorhandene Verbindungen ohne gespeicherte Wahl fragen einmal nach. Die
+Einstellung gilt für die jeweilige Verbindung auf diesem Gerät.
+
+Die automatische Stempelung erfolgt nur nach einer erfolgreichen Abfrage
+einer freien Stempeluhr. Eine laufende Buchung, Pause oder offene Rückfrage
+hat Vorrang. Beim Anmelden wartet die App bis zu zwei Minuten auf das Netz.
+Sie übernimmt die Serverzeit der tatsächlichen Buchung. Eine unbestätigte
+Stempelung wird nur durch eine Statusabfrage geprüft. Manuelle Aktionen
+beenden das Warten. Beim Anzeigen eines vorhandenen Fensters und beim
+direkten Neustart nach einem Update bleibt die Stempeluhr unverändert.
+
+Beim automatischen Start über die Systemanmeldung zeigt Quoska unten
+rechts für acht Sekunden eine Bestätigung mit der Startzeit. Der Hinweis
+unterscheidet eine neue Stempelung von einer bereits laufenden Buchung.
+Ein Klick öffnet die vollständige Stempeluhr. Das Schließen des Hinweises
+hat keinen Einfluss auf die Buchung. Bei einer offenen Rückfrage, Pause,
+fehlender Verbindung oder ausstehender Auswahl erscheint das normale Fenster.
+Falls das System die Position selbst verwaltet, etwa unter Wayland, kann der
+Ort abweichen. Ein manueller Start öffnet die Stempeluhr wie gewohnt.
+
+Das kleine Quoska-Symbol im Infobereich von Windows, in der Menüleiste von
+macOS oder im Linux-Panel zeigt den aktuellen Status. Grün mit Dreieck
+bedeutet Arbeitszeit, Orange mit zwei Balken Pause, Violett mit
+Ausrufezeichen eine Rückfrage und Rot mit Kreuz einen unbekannten Status
+bei fehlender Verbindung. Ohne aktive Buchung bleibt das Symbol unverändert.
+Im Menü steht der Status zusätzlich als Text. Änderungen von einem anderen
+Gerät erscheinen beim Fokussieren oder beim nächsten Abgleich im Minutentakt.
+
+Das Schließen des Fensters mit × lässt die App mit dem kleinen Symbol
+weiterlaufen. Unter Windows öffnet ein Klick darauf die Stempeluhr, ein
+Rechtsklick das Menü mit „Quoska beenden“. Falls Windows das Symbol
+ausblendet, auf den Pfeil neben der Uhr klicken und Quoska in den
+sichtbaren Bereich ziehen. Unter Linux hängt die Anzeige vom Desktop ab.
 
 ## Lokal starten
 
@@ -29,9 +62,11 @@ Instanz die HTTPS-Adresse ohne Pfad angeben. Unverschlüsseltes HTTP wird nur
 für Loopback-Adressen zugelassen. Der lokale Client benötigt die zugehörige
 Serverversion. Das Ausführen der App aktualisiert keinen Server.
 
-Im Entwicklungsmodus den Autostart abwählen. Für dauerhaften Autostart zuerst
+Im Entwicklungsmodus beide Startoptionen abwählen. Für dauerhaften Autostart zuerst
 die App installieren oder das AppImage an seinen endgültigen Platz verschieben.
-Das Fensterschließfeld blendet Quoska aus, sofern das Tray verfügbar ist.
+Bei verfügbarem Infobereich minimiert das Schließen unter Windows das
+Fenster, damit der Zeitstatus sichtbar bleibt. Auf den anderen Plattformen
+blendet es das Fenster aus.
 Erneutes Starten zeigt das vorhandene Fenster. Am Quoska-Symbol lässt sich die
 App ganz beenden. Unter Linux hängt die Anzeige vom Desktop ab.
 
@@ -83,14 +118,23 @@ echte API einschließlich Anmeldung, Stempeln, Unterbrechung und Widerruf.
 
 ### Abnahme auf jedem Betriebssystem
 
-1. Installieren, verbinden, ab- und wieder anmelden. Genau ein Fenster öffnet
-   sich, der Stempelstatus bleibt unverändert. Autostart aus- und einschalten.
-2. Einstempeln, Projekt wechseln, Pause starten und fortsetzen. Status im
+1. Mit einem Testkonto verbinden und beide Startoptionen getrennt prüfen.
+   Bei aktivierter Automatik genau einmal einstempeln. Nach manuellem
+   Ausstempeln das Fenster erneut öffnen. Die Uhr muss aus bleiben.
+   Bei deaktivierter Automatik bleibt eine freie Stempeluhr aus.
+   Unter Windows zeigt das kleine Symbol neben der Uhr den Status auch
+   nach Schließen mit ×. Der große Fensterbutton verschwindet. Linksklick,
+   Rechtsklick und vollständiges Beenden über das Menü prüfen.
+2. Mit Autostart am System anmelden. Bei bestätigter Stempelung muss
+   die Anzeige über der Taskleiste erscheinen und nach acht Sekunden
+   verschwinden. Bei einer schon laufenden Zeit muss sie deren ursprüngliche
+   Startzeit zeigen. Ein Klick öffnet die Uhr ohne weitere Buchung.
+3. Einstempeln, Projekt wechseln, Pause starten und fortsetzen. Status im
    Web vergleichen. Bei geschlossenem Fenster nach zwei Minuten erneut öffnen.
-3. Während der Buchung kurz neu starten. Anschließend länger als 15 Minuten
+4. Während der Buchung kurz neu starten. Anschließend länger als 15 Minuten
    ausschalten. Die Rückfrage erst beim zweiten Start beantworten und beide
    Optionen in getrennten Buchungen prüfen.
-4. Eine offene Rückfrage im Web durch Ausstempeln überholen. Die alte
+5. Eine offene Rückfrage im Web durch Ausstempeln überholen. Die alte
    Entscheidung darf keinen anderen Eintrag verändern. Gerätezugriff im Web
    widerrufen und erneut öffnen.
 

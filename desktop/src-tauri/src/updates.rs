@@ -82,6 +82,24 @@ pub async fn check_update(app: AppHandle, download: bool) -> Result<Value, &'sta
     Ok(json!({ "version": version, "ready": ready }))
 }
 
+pub fn after_update(app: &AppHandle) -> bool {
+    let Ok(path) = package(app) else {
+        return false;
+    };
+    let path = path.with_file_name("relaunch");
+    let Ok(target) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let recent = path
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < Duration::from_secs(600));
+    let _ = std::fs::remove_file(path);
+    recent && target == app.package_info().version.to_string()
+}
+
 fn safe_to_restart(status: Option<&Value>, offline: bool) -> bool {
     !offline
         && status.is_some_and(|s| {
@@ -114,10 +132,15 @@ pub async fn install_update(
             return Err("Bitte zuerst online gehen und ausstempeln.");
         }
     }
-    // Tauri verifies the signed version and package again before installation.
-    update
-        .install(bytes)
-        .map_err(|_| "Installation fehlgeschlagen. Bitte erneut prüfen.")?;
+    // An installer relaunch is not a new working day. Windows can exit
+    // directly inside install(), so write the marker before handing off.
+    let marker = package(&app)?.with_file_name("relaunch");
+    std::fs::write(&marker, version)
+        .map_err(|_| "Update-Neustart konnte nicht vorbereitet werden.")?;
+    if update.install(bytes).is_err() {
+        let _ = std::fs::remove_file(marker);
+        return Err("Installation fehlgeschlagen. Bitte erneut prüfen.");
+    }
     app.restart()
 }
 

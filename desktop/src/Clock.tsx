@@ -6,6 +6,7 @@ import { Landscape } from "./Landscape";
 
 type Props = {
   status: DesktopStatus;
+  automatic: boolean;
   disabled: boolean;
   offline: boolean;
   onAction: (action: DesktopAction) => void;
@@ -81,7 +82,13 @@ export function Clock(props: Props) {
   const [confirm, setConfirm] = useState(false);
   if (status.question) return <Review {...props} />;
   const switching = entry && selection && selection !== entry.projectId;
-  const label = paused ? "Pause" : entry ? "Eingestempelt" : "Ausgestempelt";
+  const label = paused
+    ? "Pause"
+    : !entry
+      ? "Ausgestempelt"
+      : props.automatic
+        ? "Automatisch eingestempelt"
+        : "Eingestempelt";
   const action = () => {
     if (!entry) onAction({ action: "clock-in", projectId: selection || null });
     else if (switching) onAction({ action: "switch", projectId: selection, entryId: entry.id });
@@ -95,6 +102,7 @@ export function Clock(props: Props) {
         <div className="readout">
           <div className={paused ? "paused state" : entry ? "running state" : "state"}>
             <i />
+            {props.offline ? "Letzter Stand · " : ""}
             {label}
             {paused && (
               <span>

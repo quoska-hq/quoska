@@ -5,8 +5,10 @@ import { listen } from "@tauri-apps/api/event";
 import { ArrowUpRight, ChevronLeft, LogOut, RefreshCw, Settings2, WifiOff } from "lucide-react";
 import type { DesktopStatus } from "../../src/types/desktop";
 import { Updates } from "./Updates";
+import { TrayHint, trayTip } from "./TrayHint";
 import { Clock } from "./Clock";
 import { Landscape } from "./Landscape";
+import { LoginNotice } from "./LoginNotice";
 import "./style.css";
 
 interface View {
@@ -14,15 +16,22 @@ interface View {
   origin: string | null;
   offline: boolean;
   autostart: boolean;
+  windowsTray: boolean;
+  autoClock: boolean | null;
+  autoStartedEntry?: string;
+  waitingForNetwork?: boolean;
   error: string | null;
 }
+
+const defaultServer = import.meta.env.VITE_QUOSKA_URL || "http://localhost:3000";
 
 function App() {
   const [view, setView] = useState<View>();
   const currentQuestion = useRef<string | undefined>(undefined);
   const [settings, setSettings] = useState(false);
-  const [server, setServer] = useState(import.meta.env.VITE_QUOSKA_URL || "http://localhost:3000");
+  const [server, setServer] = useState(defaultServer);
   const [auto, setAuto] = useState(true);
+  const [autoClock, setAutoClock] = useState(true);
   const [busy, setBusy] = useState("initialize");
   const [error, setError] = useState("");
   const [remove, setRemove] = useState(false);
@@ -39,6 +48,8 @@ function App() {
       if (success && next && !next.error && !next.offline && !next.status?.question) setNotice(success);
       if (command === "disconnect") {
         setAuto(next?.autostart ?? false);
+        setServer(defaultServer);
+        setAutoClock(true);
         setSettings(false);
         setRemove(false);
       }
@@ -88,7 +99,20 @@ function App() {
     };
   }, [connected, busy]);
 
-  const message = error || view?.error;
+  const message =
+    error ||
+    view?.error ||
+    (view?.waitingForNetwork
+      ? "Offline. Quoska wartet bis zu zwei Minuten, um automatisch einzustempeln."
+      : null);
+  const changeClock = (enabled: boolean) =>
+    run(
+      "set_auto_clock",
+      { enabled },
+      enabled
+        ? "Ab dem nächsten App-Start stempelt Quoska automatisch ein."
+        : "Du stempelst künftig selbst ein.",
+    );
   const connecting = busy === "connect";
   return (
     <main>
@@ -139,6 +163,26 @@ function App() {
         }
         show={() => setSettings(true)}
       />
+      {connected &&
+        !view.status?.question &&
+        view.status &&
+        !view.offline &&
+        (view.autoClock === null && !settings ? (
+          <section className="start-choice">
+            <strong>Beim App-Start automatisch einstempeln?</strong>
+            <p>Gilt ab dem nächsten Start auf diesem Computer. Du kannst das jederzeit ändern.</p>
+            <div className="buttons">
+              <button disabled={!!busy} onClick={() => changeClock(false)}>
+                Nein, danke
+              </button>
+              <button disabled={!!busy} className="primary" onClick={() => changeClock(true)}>
+                Aktivieren
+              </button>
+            </div>
+          </section>
+        ) : (
+          view.windowsTray && !settings && <TrayHint />
+        ))}
       {!view ? (
         <p>{busy ? "Quoska wird geöffnet …" : "Bitte versuche es erneut."}</p>
       ) : !connected && settings ? null : !connected ? (
@@ -149,7 +193,7 @@ function App() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (!connecting) void run("connect", { server, autostart: auto });
+              if (!connecting) void run("connect", { server, autostart: auto, autoClock });
             }}
           >
             <label className="server">
@@ -171,6 +215,15 @@ function App() {
                 onChange={(event) => setAuto(event.target.checked)}
               />
               Beim Anmelden automatisch öffnen
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={autoClock}
+                disabled={connecting}
+                onChange={(event) => setAutoClock(event.target.checked)}
+              />
+              Beim Verbinden und beim App-Start einstempeln
             </label>
             {connecting ? (
               <>
@@ -201,9 +254,40 @@ function App() {
             />
             Beim Anmelden automatisch öffnen
           </label>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              disabled={!!busy}
+              checked={view.autoClock === true}
+              onChange={(event) => changeClock(event.target.checked)}
+            />
+            Beim App-Start automatisch einstempeln
+          </label>
           <p>
-            Beim Schließen des Fensters bleibt Quoska im Hintergrund aktiv. Im Menü am Quoska-Symbol kannst du
-            die App beenden.
+            Gilt auf diesem Computer. Laufende Zeiten und Pausen bleiben unverändert. Das erneute Öffnen des
+            Fensters startet keine neue Zeit.
+          </p>
+          <h2>{view.windowsTray ? "Kleines Symbol neben der Uhr" : "Status am Quoska-Symbol"}</h2>
+          {view.windowsTray && (
+            <p>{trayTip} Ein Klick öffnet die Stempeluhr. Ein Rechtsklick öffnet das Menü.</p>
+          )}
+          <div className="legend">
+            <span>
+              <i className="tracking">▶</i>Arbeitszeit
+            </span>
+            <span>
+              <i className="break">Ⅱ</i>Pause
+            </span>
+            <span>
+              <i className="question">!</i>Rückfrage
+            </span>
+            <span>
+              <i className="unknown">×</i>Offline
+            </span>
+          </div>
+          <p>
+            Ohne Markierung läuft keine Zeit oder die App ist nicht verbunden. Über das Quoska-Symbol kannst
+            du die App beenden.
           </p>
           <h2>Nach einer Unterbrechung</h2>
           <p>
@@ -235,6 +319,7 @@ function App() {
               view.status.question?.id,
             ].join("-")}
             status={view.status}
+            automatic={!!view.autoStartedEntry && view.autoStartedEntry === view.status.activeEntry?.id}
             offline={view.offline}
             disabled={!!busy || view.offline}
             onAction={(input) =>
@@ -263,4 +348,5 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+const login = window.__QUOSKA_LOGIN__;
+createRoot(document.getElementById("root")!).render(login ? <LoginNotice {...login} /> : <App />);

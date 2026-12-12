@@ -21,6 +21,9 @@ const UNAVAILABLE: &str =
 pub struct Session {
     pub origin: String,
     pub token: String,
+    // Connections made before the preference existed wait for a choice.
+    #[serde(default)]
+    pub auto_clock: Option<bool>,
 }
 
 fn entry() -> Result<keyring::Entry, &'static str> {
@@ -33,6 +36,11 @@ pub fn load() -> Result<Option<Session>, &'static str> {
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(_) => Err(STORAGE),
     }
+}
+
+pub fn save(session: &Session) -> Result<(), &'static str> {
+    let encoded = serde_json::to_string(session).map_err(|_| STORAGE)?;
+    entry()?.set_password(&encoded).map_err(|_| STORAGE)
 }
 
 pub fn forget() -> Result<(), &'static str> {
@@ -127,6 +135,7 @@ pub async fn authorize(
     app: &tauri::AppHandle,
     client: &Client,
     server: &str,
+    auto_clock: bool,
 ) -> Result<Session, &'static str> {
     let origin = origin(server)?;
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -170,12 +179,12 @@ pub async fn authorize(
         .filter(|v| v.starts_with("qbe_"))
         .ok_or("Freigabe fehlgeschlagen. Bitte verbinde Quoska erneut.")?
         .to_owned();
-    let session = Session { origin, token };
-    let encoded = serde_json::to_string(&session).map_err(|_| STORAGE)?;
-    if entry()
-        .and_then(|e| e.set_password(&encoded).map_err(|_| STORAGE))
-        .is_err()
-    {
+    let session = Session {
+        origin,
+        token,
+        auto_clock: Some(auto_clock),
+    };
+    if save(&session).is_err() {
         let _ = revoke(client, &session).await;
         return Err(STORAGE);
     }
@@ -185,6 +194,26 @@ pub async fn authorize(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preexisting_connections_need_an_explicit_choice() {
+        let session: Session =
+            serde_json::from_str(r#"{"origin":"https://example.test","token":"test"}"#).unwrap();
+        assert_eq!(session.auto_clock, None);
+        for choice in [true, false] {
+            let session = Session {
+                origin: String::new(),
+                token: String::new(),
+                auto_clock: Some(choice),
+            };
+            assert_eq!(
+                serde_json::from_str::<Session>(&serde_json::to_string(&session).unwrap())
+                    .unwrap()
+                    .auto_clock,
+                Some(choice)
+            );
+        }
+    }
+
     #[test]
     fn only_secure_or_local_servers() {
         assert_eq!(
