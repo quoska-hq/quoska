@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { testEmail, TEST_PASSWORD, cleanupTestUser, createTestUser } from "./helpers";
+import { adminClient, testEmail, TEST_PASSWORD, cleanupTestUser, createTestUser } from "./helpers";
 import { loginAs } from "./project-assignment-fixtures";
 
 test.describe("Weekly report controls", () => {
@@ -9,6 +9,36 @@ test.describe("Weekly report controls", () => {
       companyName: "Berichte Test", role: "admin", bundesland: "berlin" });
   });
   test.afterAll(async () => { await cleanupTestUser(email); });
+
+  test("keeps the existing German report for weekday and weekend holidays", async ({ page }) => {
+    await loginAs(page, email);
+    const { data: employee, error } = await adminClient.from("employees")
+      .select("id, tenant_id").eq("email", email).single();
+    expect(error).toBeNull();
+    const dates = ["2026-05-01", "2026-10-03"];
+    const { error: insertError } = await adminClient.from("time_entries").insert(dates.map((date) => ({
+      tenant_id: employee!.tenant_id, employee_id: employee!.id, date, status: "completed",
+      clock_in: date + "T08:00:00Z", clock_out: date + "T09:00:00Z", break_minutes: 0,
+    })));
+    expect(insertError).toBeNull();
+    const report = async (monday: string) => {
+      const response = await page.request.get("/api/v1/reports/weekly?weekStart=" + monday);
+      expect(response.ok()).toBe(true);
+      return (await response.json()).data.employees[0];
+    };
+    const may = await report("2026-04-27");
+    expect(may.weeklyLimitMinutes).toBeUndefined();
+    expect(may.days[4]).toMatchObject({ isHoliday: true, netMinutes: -1 });
+    expect(may.totalNetMinutes).toBe(0);
+    const october = await report("2026-09-28");
+    expect(october.days[5]).toMatchObject({ isWeekend: true, isHoliday: false, holidayName: null, netMinutes: 60 });
+    expect(october.totalNetMinutes).toBe(60);
+    const change = await page.request.post("/api/v1/tenants/setup", {
+      data: { country: "CH", bundesland: "CH-ZH", companyName: "Test" },
+    });
+    expect(change.status()).toBe(409);
+    expect((await (await page.request.get("/api/v1/settings/time-tracking")).json()).data.country).toBe("DE");
+  });
 
   test("week navigation and CSV export fit without overlapping at all breakpoints", async ({ page }, testInfo) => {
     await loginAs(page, email);

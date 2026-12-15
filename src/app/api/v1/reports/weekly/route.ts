@@ -165,18 +165,20 @@ export async function GET(request: Request) {
       for (let i = 0; i < 7; i++) {
         const date = addDays(weekStart, i);
         const weekend = isWeekend(date);
-        const holiday = holidayMap.has(date);
+        // Preserve the German report's weekend priority and weekday holiday marker.
+        const holiday = holidayMap.has(date) && (!weekend || !!holidayMap.rules);
         const halfDay = holidayMap.halfDays?.get(date);
         const holidayName = holidayMap.get(date) ?? (halfDay ? halfDay + " (halber Tag)" : null);
         const dayOfWeek = getDayOfWeek(date);
 
         const absent = absenceTypeOnDate(emp.id, date, { leaves, sicknesses });
-        if (!holiday && !absent && date >= employeeStart && date <= todayDate) {
+        if (!holidayMap.has(date) && !absent && date >= employeeStart && date <= todayDate) {
           targetMinutes += scheduledEmployeeMinutesForDate(emp, date, holidayMap.halfDays);
         }
 
-        // Find entries for this day
-        const dayEntries = empEntries.filter((e) => e.date === date);
+        const dayEntries = holiday && !holidayMap.rules
+          ? []
+          : empEntries.filter((e) => e.date === date);
 
         // Calculate net minutes for the day
         let dayNet = 0;
@@ -200,8 +202,8 @@ export async function GET(request: Request) {
           dayName: DAY_NAMES[dayOfWeek],
           isWeekend: weekend,
           isHoliday: holiday || !!halfDay,
-          isHalfDay: !!halfDay,
-          holidayName,
+          isHalfDay: halfDay ? true : undefined,
+          holidayName: holiday || halfDay ? holidayName : null,
           netMinutes: hasEntries ? dayNet : holiday ? -1 : null,
         });
       }
