@@ -51,7 +51,7 @@ export async function createSickEntryRecord(
   let workDaysCount: number | null = null;
   if (data.end_date && bundesland) {
     const schedule = await getEmployeeWorkSchedule(supabase, tenantId, employeeId);
-    workDaysCount = await calculateWorkDaysCount(supabase, bundesland, data.start_date, data.end_date, schedule);
+    workDaysCount = await calculateWorkDaysCount(supabase, tenantId, bundesland, data.start_date, data.end_date, schedule);
   }
 
   const entry = await createSickEntry(supabase, {
@@ -109,7 +109,7 @@ export async function updateSickEntryRecord(
     const bundesland = await getEmployeeBundesland(supabase, tenantId, entry.employee_id);
     if (bundesland) {
       const schedule = await getEmployeeWorkSchedule(supabase, tenantId, entry.employee_id);
-      updates.work_days_count = await calculateWorkDaysCount(supabase, bundesland, entry.start_date, data.end_date, schedule);
+      updates.work_days_count = await calculateWorkDaysCount(supabase, tenantId, bundesland, entry.start_date, data.end_date, schedule);
     }
   }
 

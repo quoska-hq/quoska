@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ImportEntry, ImportField, ImportPreviewRow, TimeImportInput, TimeImportResult } from "@/types/time-import";
 import { readTimeImportCsv } from "@/services/timeImportCsvService";
-import { addImportSeconds, importDateInBerlin, importWallTimeToIso, parseImportDate } from "@/config/server/import-timestamps";
+import { addImportSeconds, importLocalDate, importWallTimeToIso, parseImportDate } from "@/config/server/import-timestamps";
 
 function durationSeconds(value: string, format: TimeImportInput["durationFormat"]): number {
   if (format === "clock") {
@@ -61,7 +61,7 @@ export function parseTimeImport(input: TimeImportInput, nowIso: string): { entri
       }
       const notes = [get("notes"), get("project") ? `Projekt: ${get("project")}` : ""].filter(Boolean).join("\n") || null;
       if (notes && notes.length > 500) throw new Error("Beschreibung und Projekt dürfen zusammen höchstens 500 Zeichen enthalten.");
-      entries.push({ row, employee_id: employeeId, date: importDateInBerlin(clockIn), clock_in: clockIn, clock_out: clockOut, break_minutes: breakMinutes, notes });
+      entries.push({ row, employee_id: employeeId, date: importLocalDate(clockIn, input.timezone === "Europe/Zurich" ? input.timezone : undefined), clock_in: clockIn, clock_out: clockOut, break_minutes: breakMinutes, notes });
     } catch (error) {
       errors.push({ row, status: "error", message: error instanceof Error ? error.message : "Ungültiger Eintrag." });
     }

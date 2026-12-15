@@ -11,6 +11,7 @@ import { observeProductAction } from "@/services/productObservationService";
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/config/supabase/server";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
+import { getCompletedBreaksForEntries } from "@/repos/breakSessionRepo";
 import { getReportEntries } from "@/repos/exportRepo";
 import { entriesToExportRows, generateCSV, csvFilename } from "@/services/exportService";
 import { exportQuerySchema } from "@/types/export";
@@ -64,11 +65,18 @@ async function handleGet(request: Request) {
       filters,
     );
 
-    // Convert to export rows
-    const exportRows = entriesToExportRows(rawEntries);
-
-    // Generate CSV
-    const csv = generateCSV(exportRows);
+    const { data: company, error } = await supabase.from("tenants").select("country").eq("id", tenantId).single();
+    if (error || !company) throw new Error("Firmenprofil fehlt.");
+    const periods: import("@/types/database").BreakSession[] | undefined = company.country === "CH" ? [] : undefined;
+    if (periods) {
+      for (let i = 0; i < rawEntries.length; i += 100) {
+        periods.push(...await getCompletedBreaksForEntries(
+          supabase, tenantId, rawEntries.slice(i, i + 100).map((entry) => entry.id),
+        ));
+      }
+    }
+    const exportRows = entriesToExportRows(rawEntries, periods);
+    const csv = generateCSV(exportRows, !!periods);
     const filename = csvFilename(startDate, endDate);
 
     if (exportRows.length > 0) {

@@ -15,8 +15,12 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({
       data: null, error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe",
     }, { status: 400 });
+    const admin = createAdminClient();
+    const { data: company, error } = await admin.from("tenants").select("country")
+      .eq("id", auth.data.tenantId).single();
+    if (error || !company) throw new Error("Firmenprofil fehlt.");
     const result = await submitMissingTimeRequest(
-      createAdminClient(), auth.data.tenantId, auth.data.employeeId, parsed.data,
+      admin, auth.data.tenantId, auth.data.employeeId, parsed.data, company.country,
     );
     return NextResponse.json(result, { status: result.data ? 201 : 400 });
   } catch (error) {

@@ -95,3 +95,14 @@ export async function getCompletedBreaksForEntries(
   if (error) throw error;
   return data ?? [];
 }
+
+/** Retrieve open pauses in one query for the weekly report and team dashboard. */
+export async function getPauseStarts(
+  supabase: SupabaseClient, tenantId: string, entryIds: string[],
+): Promise<Map<string, string>> {
+  if (!entryIds.length) return new Map();
+  const { data, error } = await supabase.from("break_sessions").select("time_entry_id, break_start")
+    .eq("tenant_id", tenantId).in("time_entry_id", entryIds).is("break_end", null);
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.time_entry_id, row.break_start]));
+}

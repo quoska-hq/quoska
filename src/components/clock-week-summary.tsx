@@ -60,9 +60,15 @@ export function WeekSummaryCard({ weekSummary }: { weekSummary: WeekSummary }) {
             }`}>
               {weekSummary.overtimeMinutes > 0 ? "+" : ""}
               {formatDuration(Math.abs(weekSummary.overtimeMinutes))}{" "}
-              {weekSummary.overtimeMinutes > 0 ? "Überstunden" : "Minusstunden"}
+              {weekSummary.overtimeMinutes > 0 ? weekSummary.weeklyLimitMinutes === undefined ? "Überstunden" : "über Soll" : "Minusstunden"}
             </p>
           </div>
+        )}
+        {weekSummary.weeklyLimitMinutes !== undefined && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Höchstarbeitszeit {formatDuration(weekSummary.weeklyLimitMinutes)} · Überzeit{" "}
+            {formatDuration(Math.max(0, weekSummary.totalMinutes - weekSummary.weeklyLimitMinutes))}
+          </p>
         )}
       </CardContent>
     </Card>

@@ -7,6 +7,7 @@ import { observeProductAction } from "@/services/productObservationService";
  * Auth: admin or manager for GET, admin only for POST.
  */
 
+import { resolveEmployeeRegion } from "@/services/workCalendar";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { createAdminClient } from "@/config/supabase/server";
@@ -124,6 +125,13 @@ async function handlePost(request: Request) {
     }
 
     const adminClient = createAdminClient();
+    if (parsed.data.bundesland !== undefined) {
+      const resolved = await resolveEmployeeRegion(adminClient, tenantId, parsed.data.bundesland);
+      if (!resolved.valid) {
+        return NextResponse.json({ data: null, error: "Die Region passt nicht zum Firmenkalender." }, { status: 400 });
+      }
+      parsed.data.bundesland = resolved.region;
+    }
     const result = await inviteEmployee(supabase, adminClient, tenantId, {
       firstName: parsed.data.firstName,
       lastName: parsed.data.lastName,

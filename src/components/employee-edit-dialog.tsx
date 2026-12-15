@@ -14,6 +14,7 @@ import type { ApiResponse } from "@/types/api";
 import type { Employee } from "@/types/database";
 import { updateEntitlementSchema, type LeaveBalance } from "@/types/leave";
 import type { Bundesland } from "@/types/tenant";
+import { isCanton, regionLabel } from "@/types/region";
 import { BUNDESLAENDER, BUNDESLAND_LABELS, getBundeslandLabel } from "@/types/tenant";
 import {
   Dialog,
@@ -272,7 +273,7 @@ export function EmployeeEditDialog({
               required={scheduleChanged}
             />
             <p className="text-xs text-muted-foreground">Änderungen gelten ab diesem Datum. Die Sollzeit davor bleibt erhalten.</p>
-            <WorkScheduleEditor
+            <WorkScheduleEditor swiss={isCanton(employee.bundesland)}
               key={WORKDAY_KEYS.map((day) => savedSchedule[day]).join(",")}
               value={workSchedule}
               onChange={setScheduleDraft}
@@ -281,24 +282,28 @@ export function EmployeeEditDialog({
             <EmployeeScheduleHistory employee={employee} today={today} />
           </div>
 
-          <div className="space-y-2">
-            <Label>Bundesland</Label>
-            <Select value={bundesland} onValueChange={(v) => setBundesland(v ?? "")}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Nicht festgelegt">
-                  {getBundeslandLabel(bundesland) || "Nicht festgelegt"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">Nicht festgelegt</SelectItem>
-                {BUNDESLAENDER.map((bl: Bundesland) => (
-                  <SelectItem key={bl} value={bl}>
-                    {BUNDESLAND_LABELS[bl]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {isCanton(employee.bundesland) ? (
+            <p className="text-sm text-muted-foreground">Firmenkalender · Schweiz · Kanton {regionLabel(employee.bundesland)}</p>
+          ) : (
+            <div className="space-y-2">
+              <Label>Bundesland</Label>
+              <Select value={bundesland} onValueChange={(v) => setBundesland(v ?? "")}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Nicht festgelegt">
+                    {getBundeslandLabel(bundesland) || "Nicht festgelegt"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Nicht festgelegt</SelectItem>
+                  {BUNDESLAENDER.map((bl: Bundesland) => (
+                    <SelectItem key={bl} value={bl}>
+                      {BUNDESLAND_LABELS[bl]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>

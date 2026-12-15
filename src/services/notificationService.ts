@@ -216,13 +216,13 @@ export async function runComplianceNotifications(
   // Get all tenants
   const { data: tenants } = await supabase
     .from("tenants")
-    .select("id");
+    .select("id, country");
 
   if (!tenants) return result;
 
   for (const tenant of tenants) {
     const activeEntries = await getEmployeesWithActiveEntries(
-      supabase, tenant.id,
+      supabase, tenant.id, tenant.country !== "CH",
     );
 
     for (const entry of activeEntries) {
@@ -242,14 +242,15 @@ export async function runComplianceNotifications(
         if (notifResult.data) result.forgotClockOuts++;
       }
 
-      // Break reminder: working >5h45m without sufficient break
-      if (workMinutes >= 345 && entry.break_minutes < 30) {
+      // Remind 15 minutes before the first applicable break threshold.
+      if (tenant.country === "CH" ? workMinutes >= 315 && entry.break_minutes < 15 : workMinutes >= 345 && entry.break_minutes < 30) {
         const notifResult = await sendNotification(
           supabase,
           tenant.id,
           entry.employee_id,
           "break_reminder",
           "Pause erforderlich",
+          tenant.country === "CH" ? "Bitte prüfe deine Pausen. Nach mehr als 5½ Stunden Arbeit sind grundsätzlich mindestens 15 Minuten Pause vorgesehen." :
           "In 15 Minuten ist eine Pause von mindestens 30 Minuten fällig (§4 ArbZG).",
           nowIso,
         );

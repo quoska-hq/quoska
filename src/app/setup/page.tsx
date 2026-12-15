@@ -101,6 +101,8 @@ export default function SetupPage() {
         setCompany({
           companyName: result.data.company?.name ?? "",
           plannedTeamSize: result.data.company?.plannedTeamSize ?? null,
+          country: result.data.company?.country ?? "DE",
+          swissRules: result.data.company?.swissRules,
           bundesland: result.data.company?.bundesland ?? loadedProfile?.bundesland ?? "",
         });
         setSchedule(normalizeWorkSchedule(
@@ -304,7 +306,7 @@ export default function SetupPage() {
             <CompanyStep initialData={company} onSubmit={onSubmitCompany} onBack={() => goTo(editing ? "review" : "profile")} loading={loading} error={error} />
           )}
           {step === "schedule" && (
-            <SetupScheduleStep forTeam={profile.timeTrackingEnabled === false} schedule={schedule} setSchedule={setSchedule} onSubmit={onSubmitSchedule} onBack={() => goTo(editing ? "review" : "company")} loading={loading} error={error} />
+            <SetupScheduleStep swissLimit={company.country === "CH" ? company.swissRules?.weeklyLimit ?? 45 : undefined} forTeam={profile.timeTrackingEnabled === false} schedule={schedule} setSchedule={setSchedule} onSubmit={onSubmitSchedule} onBack={() => goTo(editing ? "review" : "company")} loading={loading} error={error} />
           )}
           {step === "invite" && (
             <InviteStep invites={invites} setInvites={setInvites} onSubmit={onContinueInvites} onBack={() => goTo("schedule")} loading={loading} error={error} />

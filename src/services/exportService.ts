@@ -18,6 +18,7 @@ import type {
   TimeEntryAudit,
   Employee,
 } from "@/types/database";
+import type { BreakSession } from "@/types/database";
 import { formatTimeLocal } from "@/config/client/date-utils";
 import { reportNetMinutes, reportProjectName } from "@/services/projectReportBuilder";
 import { employeeScheduleForDate, scheduleHours } from "@/types/work-schedule";
@@ -74,8 +75,17 @@ export function escapeCSV(value: string | null | undefined): string {
  */
 export function entriesToExportRows(
   entries: ReportEntry[],
+  sessions?: BreakSession[],
 ): ExportRow[] {
+  const breaks = new Map<string, BreakSession[]>();
+  for (const session of sessions ?? []) {
+    if (!session.break_end || (session.duration_minutes ?? 0) < 15) continue;
+    const items = breaks.get(session.time_entry_id) ?? [];
+    items.push(session);
+    breaks.set(session.time_entry_id, items);
+  }
   return entries.map((entry) => ({
+    ...(sessions ? { breakPeriods: describePeriods(entry, breaks.get(entry.id) ?? []) } : {}),
     employeeFirstName: entry.employee_first_name,
     employeeLastName: entry.employee_last_name,
     date: entry.date,
@@ -88,17 +98,25 @@ export function entriesToExportRows(
   }));
 }
 
+function describePeriods(entry: ReportEntry, periods: BreakSession[]): string {
+  const labels = periods.map((p) => formatTimeLocal(p.break_start) + "–" + formatTimeLocal(p.break_end!));
+  const recorded = periods.reduce((sum, p) => sum + (p.duration_minutes ?? 0), 0);
+  if (recorded !== entry.break_minutes) labels.push("Pausenzeiten prüfen");
+  return labels.join(" | ");
+}
+
 /**
  * Generate CSV content for manager export.
  * German headers, DD.MM.YYYY dates, HH:MM times.
  */
-export function generateCSV(exportRows: ExportRow[]): string {
+export function generateCSV(exportRows: ExportRow[], withPeriods = false): string {
   const headers = [
     "Mitarbeiter",
     "Datum",
     "Beginn",
     "Ende",
     "Pause (Min)",
+    ...(withPeriods ? ["Pausenzeiten (Ortszeit)"] : []),
     "Netto-Stunden",
     "Notizen",
     "Projekt",
@@ -114,6 +132,7 @@ export function generateCSV(exportRows: ExportRow[]): string {
       formatTimeLocal(row.clockIn),
       row.clockOut ? formatTimeLocal(row.clockOut) : "–",
       String(row.breakMinutes),
+      ...(withPeriods ? [escapeCSV(row.breakPeriods)] : []),
       formatNetHours(row.netMinutes),
       escapeCSV(row.notes),
       escapeCSV(row.projectName ?? "Ohne Projekt"),
@@ -210,7 +229,7 @@ export function generateDSGVOCSV(exportData: EmployeeFullExport): string {
   lines.push(`Rolle,${exportData.employee.role}`);
   lines.push(`Wochenstunden,${exportData.employee.targetHoursWeek}`);
   lines.push(
-    `Bundesland,${exportData.employee.bundesland ?? "Nicht angegeben"}`,
+    `${exportData.employee.bundesland?.startsWith("CH-") ? "Kanton" : "Bundesland"},${exportData.employee.bundesland ?? "Nicht angegeben"}`,
   );
   lines.push(`Erstellt am,${formatDateDE(exportData.employee.createdAt)}`);
   lines.push("");

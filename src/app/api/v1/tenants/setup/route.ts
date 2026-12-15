@@ -4,7 +4,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { createAdminClient, createClient } from "@/config/supabase/server";
 import { setupCompanySchema } from "@/types/setup";
-import { BUNDESLAENDER } from "@/types";
+import { defaultSwissRules, swissRulesSchema } from "@/types/region";
 
 async function getAuthenticatedUser() {
   const supabase = await createClient();
@@ -27,7 +27,7 @@ export async function GET() {
 
   const { data: employee } = await admin
     .from("employees")
-    .select("id, tenant_id, role, first_name, last_name, email, target_hours_week, work_schedule, employment_start_date, initial_overtime_minutes, bundesland, employee_tracking_preferences(enabled), tenants(id, name, bundesland, default_work_schedule, setup_complete, planned_team_size)")
+    .select("id, tenant_id, role, first_name, last_name, email, target_hours_week, work_schedule, employment_start_date, initial_overtime_minutes, bundesland, employee_tracking_preferences(enabled), tenants(id, name, country, swiss_rules, bundesland, default_work_schedule, setup_complete, planned_team_size)")
     .eq("user_id", user.id)
     .single();
 
@@ -57,6 +57,8 @@ export async function GET() {
         bundesland: employee.bundesland,
       },
       company: {
+        country: tenant?.country ?? "DE",
+        swissRules: tenant?.country === "CH" ? swissRulesSchema.parse(tenant.swiss_rules) : undefined,
         name: tenant?.name ?? "",
         plannedTeamSize: tenant?.planned_team_size ?? null,
         bundesland: tenant?.bundesland ?? "",
@@ -80,16 +82,6 @@ async function handlePost(request: Request) {
     const body = await request.json();
     const input = setupCompanySchema.parse(body);
 
-    // Validate bundesland
-    if (
-      !BUNDESLAENDER.includes(input.bundesland as (typeof BUNDESLAENDER)[number])
-    ) {
-      return NextResponse.json(
-        { data: null, error: "Ungültiges Bundesland" },
-        { status: 400 },
-      );
-    }
-
     const admin = createAdminClient();
 
     // Get tenant_id from the employee record linked to this user
@@ -111,12 +103,23 @@ async function handlePost(request: Request) {
       return NextResponse.json({ data: null, error: "Keine Berechtigung." }, { status: 403 });
     }
 
+    const { data: existing } = await admin.from("tenants").select("setup_complete")
+      .eq("id", employee.tenant_id).single();
+    if (!existing || existing.setup_complete) {
+      return NextResponse.json({ data: null, error: "Die Einrichtung ist bereits abgeschlossen." }, { status: 409 });
+    }
+
     // Update tenant with company details
     setObservedTenant(employee.tenant_id, employee.id);
     const { error } = await admin
       .from("tenants")
       .update({
         name: input.companyName,
+        country: input.country ?? "DE",
+        ...(input.country === "CH" ? {
+          swiss_rules: input.swissRules ?? defaultSwissRules,
+          automatic_breaks_enabled: false,
+        } : { swiss_rules: {} }),
         ...(input.plannedTeamSize !== undefined ? { planned_team_size: input.plannedTeamSize } : {}),
         bundesland: input.bundesland,
       })
@@ -138,7 +141,7 @@ async function handlePost(request: Request) {
 
     if (employeeError) {
       return NextResponse.json(
-        { data: null, error: "Bundesland konnte nicht für dein Profil übernommen werden" },
+        { data: null, error: "Region konnte nicht für dein Profil übernommen werden" },
         { status: 500 },
       );
     }

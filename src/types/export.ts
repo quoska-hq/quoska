@@ -38,6 +38,7 @@ export interface ExportRow {
   netMinutes: number;
   notes: string | null;
   projectName?: string;
+  breakPeriods?: string;
 }
 
 /** Full employee data for DSGVO Art 20 portability export. */

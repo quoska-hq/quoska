@@ -51,6 +51,6 @@ export function addImportSeconds(iso: string, seconds: number): string {
   return new Date(Date.parse(iso) + seconds * 1000).toISOString();
 }
 
-export function importDateInBerlin(iso: string): string {
-  return wallTime(Date.parse(iso), "Europe/Berlin").slice(0, 10);
+export function importLocalDate(iso: string, zone = "Europe/Berlin"): string {
+  return wallTime(Date.parse(iso), zone).slice(0, 10);
 }

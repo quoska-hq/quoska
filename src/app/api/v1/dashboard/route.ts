@@ -5,15 +5,17 @@
  * Only accessible to admin/manager roles.
  */
 
+import { getPauseStarts } from "@/repos/breakSessionRepo";
+import { swissWeek } from "@/services/swissWorkingTime";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getNowIso, getTodayDate, getWeekBounds } from "@/config/server/timestamps";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
 import { getTeamStatus, getMissingEntries } from "@/repos/dashboardRepo";
-import { getHolidayDatesInRange } from "@/repos/holidayRepo";
+import { getWorkCalendar } from "@/services/workCalendar";
 import { getFullComplianceStatus } from "@/services/complianceService";
 import { getWeekEntries, getLatestCompletedEntry, getClockSessionHistory } from "@/repos/timeEntryRepo";
-import { holidaysToSet } from "@/services/holidayService";
+
 import type { ApiResponse } from "@/types/api";
 import type { ComplianceWarning } from "@/types/compliance";
 
@@ -70,6 +72,24 @@ export async function GET() {
     // Fetch team status
     const teamStatus = await getTeamStatus(supabase, tenantId, todayDate);
 
+    // Use tenant's bundesland if set, otherwise 'berlin' as default
+    const { data: tenant } = await supabase
+      .from("tenants")
+      .select("bundesland")
+      .eq("id", tenantId)
+      .single();
+
+    const bundesland = tenant?.bundesland ?? "berlin";
+    const holidayMap = await getWorkCalendar(
+      supabase, tenantId,
+      bundesland,
+      weekStart,
+      weekEnd,
+    );
+
+    const pauseStarts = holidayMap.rules ? await getPauseStarts(supabase, tenantId,
+      teamStatus.flatMap(({ activeEntry }) => activeEntry?.status === "paused" ? [activeEntry.id] : []),
+    ) : undefined;
     // Build API response with compliance warnings per employee
     const teamApi: TeamMemberApiStatus[] = [];
     const allWarnings: ComplianceWarning[] = [];
@@ -92,7 +112,9 @@ export async function GET() {
           : { lastCompletedEntry: await getLatestCompletedEntry(supabase, tenantId, employee.id) };
 
         const compliance = getFullComplianceStatus({
+          swiss: holidayMap.rules ? swissWeek(employee, weekStart, holidayMap.rules, holidayMap.statutory, holidayMap.halfDays) : undefined,
           activeEntry,
+          pausedSince: pauseStarts?.get(activeEntry.id),
           weekEntries,
           ...sessionHistory,
           nowIso,
@@ -117,31 +139,7 @@ export async function GET() {
       });
     }
 
-    // Fetch missing entries for the current work week
-    // Use tenant's bundesland if set, otherwise 'berlin' as default
-    const { data: tenant } = await supabase
-      .from("tenants")
-      .select("bundesland")
-      .eq("id", tenantId)
-      .single();
-
-    const bundesland = tenant?.bundesland ?? "berlin";
-    const holidayMap = await getHolidayDatesInRange(
-      supabase,
-      bundesland,
-      weekStart,
-      weekEnd,
-    );
-    const holidaySet = holidaysToSet(
-      Array.from(holidayMap.entries()).map(([date, name]) => ({
-        id: "",
-        date,
-        name,
-        bundesland,
-        created_at: "",
-      })),
-    );
-
+    const holidaySet = new Set(holidayMap.keys());
     const missingRaw = await getMissingEntries(
       supabase,
       tenantId,

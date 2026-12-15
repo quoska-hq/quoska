@@ -2,18 +2,17 @@
 
 import type { TimeImportResult } from "@/types/time-import";
 
-const formatter = new Intl.DateTimeFormat("de-DE", {
-  timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-});
-
-export function TimeImportPreview({ result }: { result: TimeImportResult }) {
+export function TimeImportPreview({ result, swiss = false }: { result: TimeImportResult; swiss?: boolean }) {
+  const formatter = new Intl.DateTimeFormat("de-DE", {
+    timeZone: swiss ? "Europe/Zurich" : "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
   return (
     <div className="space-y-3" aria-live="polite">
       <p className="text-sm font-medium">
         {result.readyCount} neue Einträge · {result.duplicateCount} Duplikate · {result.errorCount} Fehler
       </p>
       {result.errorCount > 0 && <p className="text-sm text-destructive">Bitte korrigiere die markierten Datensätze und prüfe die Datei erneut. Es wurde nichts importiert.</p>}
-      <p className="text-xs text-muted-foreground">Vorschau in deutscher Ortszeit (Europe/Berlin). Datensatznummern zählen die Kopfzeile mit.</p>
+      <p className="text-xs text-muted-foreground">Vorschau in {swiss ? "Schweizer Ortszeit (Europe/Zurich)" : "deutscher Ortszeit (Europe/Berlin)"}. Datensatznummern zählen die Kopfzeile mit.</p>
       <div className="max-h-96 overflow-auto rounded-md border">
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 bg-muted"><tr>

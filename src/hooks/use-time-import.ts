@@ -1,5 +1,6 @@
 "use client";
 
+import { isCanton } from "@/types/region";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Employee } from "@/types/database";
@@ -89,7 +90,7 @@ export function useTimeImport() {
       const next = suggestTimeImportColumns(rows[0]);
       const formats = suggestTimeImportFormats(rows, next);
       setDelimiter(detected); setColumns(next); setCsv(content); setFilename(file.name);
-      setDateFormat(formats.dateFormat); setDurationFormat(formats.durationFormat); setTimezone("Europe/Berlin");
+      setDateFormat(formats.dateFormat); setDurationFormat(formats.durationFormat); setTimezone(employees.data?.some((person) => isCanton(person.bundesland)) ? "Europe/Zurich" : "Europe/Berlin");
       setSettingsOpen(!formats.dateFormat || !formats.durationFormat || next.date === undefined || next.start === undefined || (next.end === undefined && next.duration === undefined));
     } catch (err) { setError(err instanceof Error ? err.message : "Datei konnte nicht gelesen werden."); }
     finally { setBusy(false); }

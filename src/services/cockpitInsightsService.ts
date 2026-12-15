@@ -1,3 +1,4 @@
+import { isCanton } from "@/types/region";
 import { formatDateFullDE as formatDate } from "@/config/client/date-utils";
 import type {
   Employee,
@@ -73,7 +74,7 @@ function missingManualBreakActions(input: CockpitActionInput): CockpitActionItem
   const actions: CockpitActionItem[] = [];
   for (const [employeeId, employeeDays] of days) {
     const affectedDates = [...employeeDays]
-      .filter(([, day]) => day.grossMinutes > 6 * 60 && day.manualBreakMinutes === 0)
+      .filter(([, day]) => day.grossMinutes > (isCanton(employeeMap.get(employeeId)?.bundesland) ? 330 : 360) && day.manualBreakMinutes === 0)
       .map(([date]) => date)
       .sort();
     if (affectedDates.length < MANUAL_BREAK_WARNING_DAYS) continue;

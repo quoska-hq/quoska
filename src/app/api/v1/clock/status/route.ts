@@ -7,6 +7,7 @@ import { isStaleEntry } from "@/config/server/product-analytics-time";
  * and monthly carry-over (surplus/deficit from previous days this month).
  */
 
+import { swissWeek } from "@/services/swissWorkingTime";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getNowIso, getTodayDate, getWeekBounds, getMonthStart } from "@/config/server/timestamps";
@@ -22,7 +23,7 @@ import type { ApiResponse } from "@/types/api";
 import type { ClockStatusResponse } from "@/types/compliance";
 import { requiresClockOutReview } from "@/types/compliance";
 import { getEmployeeAbsenceDates } from "@/services/absenceService";
-import { getHolidayDatesInRange } from "@/repos/holidayRepo";
+import { getWorkCalendar } from "@/services/workCalendar";
 import { addDays } from "@/services/holidayService";
 import {
   calculateEmployeeScheduleTargetMinutesForRange,
@@ -79,6 +80,23 @@ export async function GET() {
       supabase, tenantId, [...new Set([...todayEntries.map((entry) => entry.id), ...(activeEntry ? [activeEntry.id] : [])])],
     )).filter(isShortInterruption);
 
+    const { data: empRecord } = await supabase
+      .from("employees")
+      .select("target_hours_week, work_schedule, work_schedule_history, bundesland, employment_start_date, created_at")
+      .eq("id", employeeId)
+      .single();
+    const employeeStart = empRecord
+      ? employmentStartDate(empRecord)
+      : weekStartStr;
+    const holidayMap = await getWorkCalendar(
+      supabase, tenantId,
+      empRecord?.bundesland ?? "berlin",
+      weekStartStr,
+      weekEndStr,
+    );
+    const swiss = holidayMap.rules
+      ? swissWeek(empRecord, weekStartStr, holidayMap.rules, holidayMap.statutory, holidayMap.halfDays) : undefined;
+
     // Calculate compliance
     const nowIso = getNowIso();
     const sessionStart = activeEntry?.clock_session_started_at ?? activeEntry?.clock_in;
@@ -86,6 +104,7 @@ export async function GET() {
       ? await getClockSessionHistory(supabase, activeEntry)
       : undefined;
     const compliance = getFullComplianceStatus({
+      swiss, pausedSince: activeBreak?.break_start,
       activeEntry,
       weekEntries,
       lastCompletedEntry,
@@ -144,20 +163,7 @@ export async function GET() {
       );
     }
 
-    const { data: empRecord } = await supabase
-      .from("employees")
-      .select("target_hours_week, work_schedule, work_schedule_history, bundesland, employment_start_date, created_at")
-      .eq("id", employeeId)
-      .single();
-    const employeeStart = empRecord
-      ? employmentStartDate(empRecord)
-      : weekStartStr;
-    const holidayMap = await getHolidayDatesInRange(
-      supabase,
-      empRecord?.bundesland ?? "berlin",
-      weekStartStr,
-      weekEndStr,
-    );
+    if (swiss) activeWeekMinutes = compliance.weekMinutes;
     const absenceDates = await getEmployeeAbsenceDates(
       supabase, tenantId, employeeId,
       monthStart < weekStartStr ? monthStart : weekStartStr, todayDate,
@@ -168,6 +174,7 @@ export async function GET() {
       todayDate,
       excludedDates,
       empRecord,
+      holidayMap.halfDays,
     );
 
     // Calculate monthly carry-over: net minutes from previous days this month
@@ -195,8 +202,8 @@ export async function GET() {
       entriesByDate.set(entry.date, existing + net);
     }
 
-    const monthHolidayMap = await getHolidayDatesInRange(
-      supabase,
+    const monthHolidayMap = await getWorkCalendar(
+      supabase, tenantId,
       empRecord?.bundesland ?? "berlin",
       monthStart,
       addDays(todayDate, -1),
@@ -208,7 +215,7 @@ export async function GET() {
     for (let date = carryStart; date < todayDate; date = addDays(date, 1)) {
       const dayTarget = monthHolidayMap.has(date) || absenceDates.has(date)
         ? 0
-        : scheduledEmployeeMinutesForDate(empRecord, date);
+        : scheduledEmployeeMinutesForDate(empRecord, date, monthHolidayMap.halfDays);
       monthCarryOverMinutes += (entriesByDate.get(date) ?? 0) - dayTarget;
     }
 
@@ -223,13 +230,14 @@ export async function GET() {
       compliance,
       todaySummary,
       weekSummary: {
+        weeklyLimitMinutes: swiss?.limitMinutes,
         totalMinutes: activeWeekMinutes,
         targetMinutes,
         overtimeMinutes: activeWeekMinutes - targetMinutes,
         dailyTargetMinutes:
           todayDate < employeeStart || excludedDates.has(todayDate)
             ? 0
-            : scheduledEmployeeMinutesForDate(empRecord, todayDate),
+            : scheduledEmployeeMinutesForDate(empRecord, todayDate, holidayMap.halfDays),
       },
       monthCarryOverMinutes,
     };

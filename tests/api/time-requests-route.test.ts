@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), submit: vi.fn(), admin: {} }));
+const mocks = vi.hoisted(() => {
+  const single = vi.fn();
+  const eq = vi.fn(() => ({ single }));
+  const admin = { from: vi.fn(() => ({ select: () => ({ eq }) })) };
+  return { auth: vi.fn(), submit: vi.fn(), admin, eq, single };
+});
 vi.mock("@/config/supabase/server", () => ({ createClient: async () => ({}), createAdminClient: () => mocks.admin }));
 vi.mock("@/services/timeEntryService", () => ({ getEmployeeFromAuth: mocks.auth }));
 vi.mock("@/services/missingTimeRequestService", () => ({ submitMissingTimeRequest: mocks.submit }));
@@ -12,6 +17,7 @@ const request = (body: unknown) => new Request("http://localhost/api/v1/time-req
 describe("missing time request route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.single.mockResolvedValue({ data: { country: "DE" } });
     mocks.auth.mockResolvedValue({ data: { tenantId: "tenant", employeeId: "employee", role: "employee" } });
     mocks.submit.mockResolvedValue({ data: { id: "request", status: "pending", time_entry_id: null }, error: null });
   });
@@ -19,9 +25,15 @@ describe("missing time request route", () => {
     const response = await POST(request(input));
     expect(response.status).toBe(201);
     expect((await response.json()).data.time_entry_id).toBeNull();
-    expect(mocks.submit).toHaveBeenCalledWith(mocks.admin, "tenant", "employee", expect.objectContaining(input));
+    expect(mocks.submit).toHaveBeenCalledWith(mocks.admin, "tenant", "employee", expect.objectContaining(input), "DE");
   });
-  it.each(["employee_id", "tenant_id", "status", "reviewed_by"])("rejects a client-controlled %s", async (key) => {
+  it("uses the current tenant's country, even for an automatic pause request", async () => {
+    mocks.single.mockResolvedValue({ data: { country: "CH" } });
+    expect((await POST(request({ ...input, apply_automatic_break: true }))).status).toBe(201);
+    expect(mocks.eq).toHaveBeenCalledWith("id", "tenant");
+    expect(mocks.submit).toHaveBeenCalledWith(mocks.admin, "tenant", "employee", expect.objectContaining(input), "CH");
+  });
+  it.each(["employee_id", "tenant_id", "status", "reviewed_by", "country"])("rejects a client-controlled %s", async (key) => {
     expect((await POST(request({ ...input, [key]: "forged" }))).status).toBe(400);
     expect(mocks.submit).not.toHaveBeenCalled();
   });

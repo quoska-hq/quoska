@@ -22,6 +22,7 @@ interface DayCell {
   dayName: string;
   isWeekend: boolean;
   isHoliday: boolean;
+  isHalfDay?: boolean;
   holidayName: string | null;
   netMinutes: number | null;
 }
@@ -36,6 +37,7 @@ interface EmployeeWeekRow {
   totalNetMinutes: number;
   targetMinutes: number;
   overtimeMinutes: number;
+  weeklyLimitMinutes?: number;
 }
 
 interface WeeklyReportData {
@@ -207,7 +209,10 @@ export function WeeklyReportTable() {
                 ))}
                 <th className="text-center px-3 py-2 font-medium">Gesamt</th>
                 <th className="text-center px-3 py-2 font-medium">Soll</th>
-                <th className="text-center px-3 py-2 font-medium">Überstd.</th>
+                <th className="text-center px-3 py-2 font-medium">{data.employees.some((emp) => emp.weeklyLimitMinutes !== undefined) ? "Saldo" : "Überstd."}</th>
+                {data.employees.some((emp) => emp.weeklyLimitMinutes !== undefined) && (
+                  <th className="px-3 py-2 text-center font-medium">Überzeit</th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -251,6 +256,7 @@ export function WeeklyReportTable() {
                               : undefined
                         }
                       >
+                        {day.isHalfDay && <span className="mr-1" aria-label="Halber Feiertag">½</span>}
                         {formatHours(day.netMinutes)}
                       </td>
                     ))}
@@ -271,6 +277,11 @@ export function WeeklyReportTable() {
                   >
                     {formatOvertime(emp.overtimeMinutes)}
                   </td>
+                  {emp.weeklyLimitMinutes !== undefined && (
+                    <td className="px-3 py-2 text-center" title={`Höchstarbeitszeit ${formatHours(emp.weeklyLimitMinutes)}`}>
+                      {formatHours(Math.max(0, emp.totalNetMinutes - emp.weeklyLimitMinutes))}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

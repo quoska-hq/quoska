@@ -24,6 +24,13 @@ function fixture() {
 
 describe("missing time requests", () => {
   beforeEach(() => vi.clearAllMocks());
+  it("never adds German automatic minutes to a Swiss proposal", async () => {
+    const f = fixture();
+    await submitMissingTimeRequest(f.admin, "tenant", "employee", input, "CH");
+    expect(f.rpc).toHaveBeenCalledWith("submit_missing_time_request", expect.objectContaining({
+      p_proposal: expect.objectContaining({ break_minutes: 0, automatic_break_minutes: 0 }),
+    }));
+  });
   it("passes the proposal, including Berlin time and automatic break, to the atomic workflow", async () => {
     const f = fixture();
     expect((await submitMissingTimeRequest(f.admin, "tenant", "employee", input)).data?.status).toBe("pending");

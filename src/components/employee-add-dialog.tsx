@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { isCanton, regionLabel } from "@/types/region";
 import { BUNDESLAENDER, BUNDESLAND_LABELS, getBundeslandLabel } from "@/types/tenant";
 import type { Bundesland } from "@/types/tenant";
 import {
@@ -190,31 +191,35 @@ export function EmployeeAddDialog({
 
           <div className="space-y-2">
             <Label>Arbeitszeit</Label>
-            <WorkScheduleEditor
+            <WorkScheduleEditor swiss={isCanton(defaultBundesland)}
               value={workSchedule}
               onChange={setWorkSchedule}
               onValidityChange={setWorkScheduleValid}
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="add-bundesland">Bundesland</Label>
-            <Select value={bundesland} onValueChange={(v) => setBundesland(v ?? "")}>
-              <SelectTrigger id="add-bundesland" className="w-full">
-                <SelectValue placeholder="Nicht festgelegt">
-                  {getBundeslandLabel(bundesland) || "Nicht festgelegt"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">Nicht festgelegt</SelectItem>
-                {BUNDESLAENDER.map((bl: Bundesland) => (
-                  <SelectItem key={bl} value={bl}>
-                    {BUNDESLAND_LABELS[bl]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {isCanton(defaultBundesland) ? (
+            <p className="text-sm text-muted-foreground">Firmenkalender · Schweiz · Kanton {regionLabel(defaultBundesland)}</p>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="add-bundesland">Bundesland</Label>
+              <Select value={bundesland} onValueChange={(v) => setBundesland(v ?? "")}>
+                <SelectTrigger id="add-bundesland" className="w-full">
+                  <SelectValue placeholder="Nicht festgelegt">
+                    {getBundeslandLabel(bundesland) || "Nicht festgelegt"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Nicht festgelegt</SelectItem>
+                  {BUNDESLAENDER.map((bl: Bundesland) => (
+                    <SelectItem key={bl} value={bl}>
+                      {BUNDESLAND_LABELS[bl]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>

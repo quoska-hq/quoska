@@ -1,3 +1,4 @@
+import { isCanton, regionSchema, swissRulesSchema } from "@/types/region";
 import { z } from "zod";
 import { TEAM_SIZES } from "@/types/onboarding";
 import { workScheduleSchema } from "@/types/work-schedule";
@@ -18,7 +19,13 @@ export type SetupProfileInput = z.infer<typeof setupProfileSchema>;
 export const setupCompanySchema = z.object({
   companyName: z.string().min(1, "Firmenname ist erforderlich"),
   plannedTeamSize: z.enum(TEAM_SIZES).nullable().optional(),
-  bundesland: z.string().min(1, "Bundesland ist erforderlich"),
+  country: z.enum(["DE", "CH"]).optional(),
+  swissRules: swissRulesSchema.optional(),
+  bundesland: regionSchema,
+}).refine((data) => (data.country === "CH") === isCanton(data.bundesland), {
+  path: ["bundesland"], message: "Die Region muss zum Land passen.",
+}).refine((data) => !data.swissRules?.area || data.swissRules.area.startsWith(data.bundesland + "-"), {
+  path: ["bundesland"], message: "Der Arbeitsort muss zum Kanton passen.",
 });
 
 export type SetupCompanyInput = z.infer<typeof setupCompanySchema>;

@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getHolidaysInRange } from "@/repos/holidayRepo";
+import { getWorkCalendar } from "@/services/workCalendar";
 import { addDays } from "@/services/holidayService";
 import type { EmployeeWorkSchedule } from "@/types/work-schedule";
 import { scheduledEmployeeMinutesForDate } from "@/services/workScheduleService";
@@ -75,18 +75,17 @@ export function getYear(dateStr: string): number {
  */
 export async function calculateWorkDaysCount(
   supabase: SupabaseClient,
+  tenantId: string,
   bundesland: string,
   startDate: string,
   endDate: string,
   employee?: EmployeeWorkSchedule,
 ): Promise<number> {
-  const holidays = await getHolidaysInRange(supabase, bundesland, startDate, endDate);
-  const holidayDates = new Set(holidays.map((h) => h.date));
-
+  const calendar = await getWorkCalendar(supabase, tenantId, bundesland, startDate, endDate);
   let count = 0;
   for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
-    if (!holidayDates.has(date) && scheduledEmployeeMinutesForDate(employee, date) > 0) {
-      count++;
+    if (!calendar.has(date) && scheduledEmployeeMinutesForDate(employee, date) > 0) {
+      count += calendar.halfDays?.has(date) ? 0.5 : 1;
     }
   }
 

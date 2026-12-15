@@ -77,6 +77,7 @@ export interface TodaySummary {
 
 /** Summary of the current week's time tracking. */
 export interface WeekSummary {
+  weeklyLimitMinutes?: number;
   totalMinutes: number;
   targetMinutes: number;
   overtimeMinutes: number;

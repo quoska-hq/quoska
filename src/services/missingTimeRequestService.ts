@@ -14,14 +14,16 @@ export async function submitMissingTimeRequest(
   tenantId: string,
   employeeId: string,
   input: Omit<ManualTimeEntryInput, "employee_id">,
+  country = "DE",
 ): Promise<ApiResponse<CorrectionRequest>> {
+  const timezone = country === "CH" ? "Europe/Zurich" : "Europe/Berlin";
   let clockIn: string;
   let clockOut: string;
   try {
-    clockIn = importWallTimeToIso(input.date, input.start_time, "Europe/Berlin");
+    clockIn = importWallTimeToIso(input.date, input.start_time, timezone);
     clockOut = importWallTimeToIso(
       input.ends_next_day ? addCalendarDay(input.date) : input.date,
-      input.end_time, "Europe/Berlin",
+      input.end_time, timezone,
     );
   } catch {
     return failure("Bitte prüfe Datum und Uhrzeit. Die Uhrzeit muss auch bei einer Zeitumstellung eindeutig sein.");
@@ -35,7 +37,7 @@ export async function submitMissingTimeRequest(
   }
   if (input.break_minutes >= grossMinutes) return failure("Die Pause muss kürzer als die Anwesenheitszeit sein");
 
-  const allocation = allocateBreakMinutes(grossMinutes, input.break_minutes, input.apply_automatic_break);
+  const allocation = allocateBreakMinutes(grossMinutes, input.break_minutes, country !== "CH" && input.apply_automatic_break);
   if (allocation.totalMinutes >= grossMinutes) return failure("Die Pause muss kürzer als die Anwesenheitszeit sein");
   const proposal = {
     date: input.date, clock_in: clockIn, clock_out: clockOut,

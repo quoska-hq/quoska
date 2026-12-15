@@ -1,3 +1,4 @@
+import { regionSchema } from "./region";
 import { z } from "zod";
 import { updateEntitlementSchema } from "./leave";
 import type { Employee } from "./database";
@@ -65,25 +66,7 @@ export const inviteEmployeeSchema = z.object({
     "Ungültiges Eintrittsdatum",
   ).optional(),
   initialOvertimeMinutes: z.number().int().min(-600000).max(600000).default(0),
-  bundesland: z
-    .enum([
-      "baden-wuerttemberg",
-      "bayern",
-      "berlin",
-      "brandenburg",
-      "bremen",
-      "hamburg",
-      "hessen",
-      "mecklenburg-vorpommern",
-      "niedersachsen",
-      "nordrhein-westfalen",
-      "rheinland-pfalz",
-      "saarland",
-      "sachsen",
-      "sachsen-anhalt",
-      "schleswig-holstein",
-      "thueringen",
-    ])
+  bundesland: regionSchema
     .nullable()
     .default(null),
 });
@@ -100,25 +83,7 @@ export const updateEmployeeSchema = z.object({
   ).optional(),
   employment_start_date: z.string().date("Ungültiges Eintrittsdatum").optional(),
   initial_overtime_minutes: z.number().int().min(-600000).max(600000).optional(),
-  bundesland: z
-    .enum([
-      "baden-wuerttemberg",
-      "bayern",
-      "berlin",
-      "brandenburg",
-      "bremen",
-      "hamburg",
-      "hessen",
-      "mecklenburg-vorpommern",
-      "niedersachsen",
-      "nordrhein-westfalen",
-      "rheinland-pfalz",
-      "saarland",
-      "sachsen",
-      "sachsen-anhalt",
-      "schleswig-holstein",
-      "thueringen",
-    ])
+  bundesland: regionSchema
     .nullable()
     .optional(),
 }).refine(

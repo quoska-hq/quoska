@@ -5,13 +5,20 @@
  * Manager/admin only.
  */
 
+import { getPauseStarts } from "@/repos/breakSessionRepo";
+import { swissWeek } from "@/services/swissWorkingTime";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getNowIso, getTodayDate } from "@/config/server/timestamps";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
+import { getApprovedLeavesForTenant } from "@/repos/leaveRepo";
+import { getActiveSickForTenant } from "@/repos/sickEntryRepo";
+import { absenceTypeOnDate } from "@/services/cockpitAbsenceService";
+import { isCanton } from "@/types/region";
 import { getEmployeesByTenant } from "@/repos/employeeRepo";
-import { getHolidaysInRange } from "@/repos/holidayRepo";
-import { addDays, holidaysToMap, isWeekend } from "@/services/holidayService";
+import { getWorkCalendar } from "@/services/workCalendar";
+import type { WorkCalendar } from "@/services/swissCalendar";
+import { addDays, isWeekend } from "@/services/holidayService";
 import { netMinutesForEntry, netMinutesForRunningEntry } from "@/services/overtimeService";
 import type { ApiResponse } from "@/types/api";
 import type { TimeEntry } from "@/types/database";
@@ -26,6 +33,7 @@ export interface DayCell {
   dayName: string;
   isWeekend: boolean;
   isHoliday: boolean;
+  isHalfDay?: boolean;
   holidayName: string | null;
   netMinutes: number | null; // null = no entry, -1 = holiday
 }
@@ -41,6 +49,7 @@ export interface EmployeeWeekRow {
   totalNetMinutes: number;
   targetMinutes: number;
   overtimeMinutes: number;
+  weeklyLimitMinutes?: number;
 }
 
 export interface WeeklyReportResponse {
@@ -125,17 +134,23 @@ export async function GET(request: Request) {
     // Build employee rows
     const employeeRows: EmployeeWeekRow[] = [];
 
+    const swiss = employees.some((employee) => isCanton(employee.bundesland));
+    const pauseStarts = swiss ? await getPauseStarts(supabase, tenantId,
+      entries.filter((entry) => entry.status === "paused").map((entry) => entry.id),
+    ) : undefined;
+    const [leaves, sicknesses] = swiss
+      ? await Promise.all([
+        getApprovedLeavesForTenant(supabase, tenantId, weekStart, weekEnd),
+        getActiveSickForTenant(supabase, tenantId, weekStart, weekEnd),
+      ]) : [[], []];
+    const calendars = new Map<string, WorkCalendar>();
     for (const emp of employees) {
       const employeeStart = employmentStartDate(emp);
       // Get holidays for employee's bundesland
       const empBundesland = emp.bundesland ?? "berlin";
-      const holidays = await getHolidaysInRange(
-        supabase,
-        empBundesland,
-        weekStart,
-        weekEnd,
-      );
-      const holidayMap = holidaysToMap(holidays);
+      const holidayMap = calendars.get(empBundesland)
+        ?? await getWorkCalendar(supabase, tenantId, empBundesland, weekStart, weekEnd);
+      calendars.set(empBundesland, holidayMap);
 
       // Get entries for this employee
       const empEntries = entries.filter(
@@ -151,53 +166,17 @@ export async function GET(request: Request) {
         const date = addDays(weekStart, i);
         const weekend = isWeekend(date);
         const holiday = holidayMap.has(date);
-        const holidayName = holidayMap.get(date) ?? null;
+        const halfDay = holidayMap.halfDays?.get(date);
+        const holidayName = holidayMap.get(date) ?? (halfDay ? halfDay + " (halber Tag)" : null);
         const dayOfWeek = getDayOfWeek(date);
 
-        if (!holiday && date >= employeeStart && date <= todayDate) {
-          targetMinutes += scheduledEmployeeMinutesForDate(emp, date);
+        const absent = absenceTypeOnDate(emp.id, date, { leaves, sicknesses });
+        if (!holiday && !absent && date >= employeeStart && date <= todayDate) {
+          targetMinutes += scheduledEmployeeMinutesForDate(emp, date, holidayMap.halfDays);
         }
 
         // Find entries for this day
         const dayEntries = empEntries.filter((e) => e.date === date);
-
-        if (weekend) {
-          // Count weekend entries if someone worked
-          const dayEntries = empEntries.filter((e) => e.date === date);
-          let weekendNet = 0;
-          let hasWeekendEntries = false;
-          for (const entry of dayEntries) {
-            hasWeekendEntries = true;
-            if (entry.clock_out) {
-              weekendNet += netMinutesForEntry(entry);
-            } else if (entry.status === "running") {
-              weekendNet += netMinutesForRunningEntry(entry, nowIso);
-            }
-          }
-          totalNet += weekendNet;
-
-          days.push({
-            date,
-            dayName: DAY_NAMES[dayOfWeek],
-            isWeekend: true,
-            isHoliday: false,
-            holidayName: null,
-            netMinutes: hasWeekendEntries ? weekendNet : null,
-          });
-          continue;
-        }
-
-        if (holiday) {
-          days.push({
-            date,
-            dayName: DAY_NAMES[dayOfWeek],
-            isWeekend: false,
-            isHoliday: true,
-            holidayName,
-            netMinutes: -1, // Holiday marker
-          });
-          continue;
-        }
 
         // Calculate net minutes for the day
         let dayNet = 0;
@@ -209,6 +188,8 @@ export async function GET(request: Request) {
             dayNet += netMinutesForEntry(entry);
           } else if (entry.status === "running") {
             dayNet += netMinutesForRunningEntry(entry, nowIso);
+          } else if (entry.status === "paused" && pauseStarts?.has(entry.id)) {
+            dayNet += netMinutesForRunningEntry(entry, pauseStarts.get(entry.id)!);
           }
         }
 
@@ -217,10 +198,11 @@ export async function GET(request: Request) {
         days.push({
           date,
           dayName: DAY_NAMES[dayOfWeek],
-          isWeekend: false,
-          isHoliday: false,
-          holidayName: null,
-          netMinutes: hasEntries ? dayNet : null,
+          isWeekend: weekend,
+          isHoliday: holiday || !!halfDay,
+          isHalfDay: !!halfDay,
+          holidayName,
+          netMinutes: hasEntries ? dayNet : holiday ? -1 : null,
         });
       }
 
@@ -234,6 +216,8 @@ export async function GET(request: Request) {
         totalNetMinutes: totalNet,
         targetMinutes,
         overtimeMinutes: totalNet - targetMinutes,
+        weeklyLimitMinutes: holidayMap.rules
+          ? swissWeek(emp, weekStart, holidayMap.rules, holidayMap.statutory, holidayMap.halfDays).limitMinutes : undefined,
       });
     }
 

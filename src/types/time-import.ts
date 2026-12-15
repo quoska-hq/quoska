@@ -20,7 +20,7 @@ export const timeImportSchema = z.object({
   csv: z.string().min(1).max(MAX_IMPORT_BYTES),
   delimiter: z.enum([",", ";", "\t"]),
   dateFormat: z.enum(["YYYY-MM-DD", "DD.MM.YYYY", "DD/MM/YYYY", "MM/DD/YYYY"]),
-  timezone: z.enum(["Europe/Berlin", "UTC"]),
+  timezone: z.enum(["Europe/Berlin", "Europe/Zurich", "UTC"]),
   durationFormat: z.enum(["clock", "hours", "minutes"]),
   columns: z.object({
     employee: column, date: column, start: column, endDate: column, end: column,

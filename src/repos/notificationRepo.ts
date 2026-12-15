@@ -194,12 +194,13 @@ export async function getManagersForTenant(
 export async function getEmployeesWithActiveEntries(
   supabase: SupabaseClient,
   tenantId: string,
+  includePaused = true,
 ): Promise<(Notification & { clock_in: string; break_minutes: number; first_name: string; last_name: string })[]> {
   const { data, error } = await supabase
     .from("time_entries")
     .select("employee_id, clock_in, break_minutes, employees!time_entries_employee_id_fkey!inner(first_name, last_name)")
     .eq("tenant_id", tenantId)
-    .in("status", ["running", "paused"])
+    .in("status", includePaused ? ["running", "paused"] : ["running"])
     .is("deleted_at", null);
 
   if (error) {

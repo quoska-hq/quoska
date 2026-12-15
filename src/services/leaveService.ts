@@ -60,7 +60,7 @@ export async function submitLeaveRequest(
   // 2. Calculate work days count
   const workSchedule = await getEmployeeWorkSchedule(supabase, tenantId, employeeId);
   const workDaysCount = await calculateWorkDaysCount(
-    supabase, bundesland, data.start_date, data.end_date, workSchedule,
+    supabase, tenantId, bundesland, data.start_date, data.end_date, workSchedule,
   );
 
   if (workDaysCount <= 0) {

@@ -3,6 +3,8 @@ import type { ApiResponse } from "@/types/api";
 import { failure, success } from "@/types/api";
 import type { TimeEntry, TimeEntryAudit } from "@/types/database";
 import type { ManualTimeEntryInput } from "@/types/time-entry";
+import { importWallTimeToIso } from "@/config/server/import-timestamps";
+import { isCanton } from "@/types/region";
 import { allocateBreakMinutes } from "@/types/break";
 import { addCalendarDay, berlinLocalDateTimeToIso } from "@/config/server/timestamps";
 import { createNotification } from "@/repos/notificationRepo";
@@ -21,7 +23,7 @@ export async function createManualTimeEntry(
 ): Promise<ApiResponse<ManualTimeEntryResult>> {
   const { data: target } = await admin
     .from("employees")
-    .select("id, first_name, last_name")
+    .select("id, first_name, last_name, bundesland")
     .eq("id", targetEmployeeId)
     .eq("tenant_id", tenantId)
     .is("deleted_at", null)
@@ -29,8 +31,18 @@ export async function createManualTimeEntry(
   if (!target) return failure("Mitarbeiter nicht gefunden");
 
   const endDate = input.ends_next_day ? addCalendarDay(input.date) : input.date;
-  const clockIn = berlinLocalDateTimeToIso(input.date, input.start_time);
-  const clockOut = berlinLocalDateTimeToIso(endDate, input.end_time);
+  const swiss = isCanton(target.bundesland);
+  const toIso = swiss
+    ? (date: string, time: string) => importWallTimeToIso(date, time, "Europe/Zurich")
+    : berlinLocalDateTimeToIso;
+  let clockIn: string;
+  let clockOut: string;
+  try {
+    clockIn = toIso(input.date, input.start_time);
+    clockOut = toIso(endDate, input.end_time);
+  } catch {
+    return failure("Bitte prüfe die Uhrzeiten an der Zeitumstellung.");
+  }
   const grossMinutes = Math.round((Date.parse(clockOut) - Date.parse(clockIn)) / 60_000);
 
   if (grossMinutes <= 0) return failure("Das Ende muss nach dem Beginn liegen");
@@ -38,7 +50,7 @@ export async function createManualTimeEntry(
   if (input.break_minutes >= grossMinutes) return failure("Die Pause muss kürzer als die Anwesenheitszeit sein");
 
   const allocation = allocateBreakMinutes(
-    grossMinutes, input.break_minutes, input.apply_automatic_break,
+    grossMinutes, input.break_minutes, !swiss && input.apply_automatic_break,
   );
 
   const { data: overlaps } = await admin

@@ -74,7 +74,7 @@ export function ManualTimeEntryDialog({
     label: `${employee.first_name} ${employee.last_name}`,
   }));
 
-  const automaticEnabled = automaticOverride ?? settings?.automaticBreaksEnabled ?? true;
+  const automaticEnabled = !!settings && settings.country !== "CH" && (automaticOverride ?? settings.automaticBreaksEnabled);
   const requiresApproval = selfService && (settings?.missingTimeApprovalRequired ?? true);
   const grossMinutes = durationBetween(startTime, endTime, endsNextDay);
   const allocation = allocateBreakMinutes(grossMinutes, breakMinutes, automaticEnabled);
@@ -166,10 +166,10 @@ export function ManualTimeEntryDialog({
             <Input id="manual-break" type="number" min="0" max="720" value={breakMinutes} onChange={(event) => setBreakMinutes(Math.max(0, Number(event.target.value)))} />
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3 border border-slate-900/15 bg-[#f7f5f0] p-3">
+          {settings?.country === "CH" ? <p className="text-xs text-muted-foreground">Trage nur tatsächlich genommene Pausen ein. Es erfolgt kein automatischer Abzug.</p> : <label className="flex cursor-pointer items-start gap-3 border border-slate-900/15 bg-[#f7f5f0] p-3">
             <input type="checkbox" checked={automaticEnabled} onChange={(event) => setAutomaticOverride(event.target.checked)} className="mt-0.5 size-4 accent-[#6658d3]" />
             <span><span className="flex items-center gap-1.5 text-sm font-medium"><Coffee className="size-3.5 text-[#6658d3]" />Mindestpause automatisch ergänzen</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Fehlende Minuten werden vor dem Speichern angezeigt und am Eintrag gekennzeichnet.</span></span>
-          </label>
+          </label>}
 
           <div className="grid grid-cols-3 border border-slate-900/15 text-center">
             <Summary label="Anwesenheit" value={formatMinutes(grossMinutes)} />
@@ -186,7 +186,7 @@ export function ManualTimeEntryDialog({
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Abbrechen</DialogClose>
-          <Button onClick={() => mutation.mutate()} disabled={!canSave || mutation.isPending}>{mutation.isPending ? "Speichern…" : requiresApproval ? "Anfrage senden" : "Zeit hinzufügen"}</Button>
+          <Button onClick={() => mutation.mutate()} disabled={!settings || !canSave || mutation.isPending}>{mutation.isPending ? "Speichern…" : requiresApproval ? "Anfrage senden" : "Zeit hinzufügen"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

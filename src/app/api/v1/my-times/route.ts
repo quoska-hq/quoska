@@ -5,7 +5,7 @@
  * for a given date range. Holiday-aware target hours.
  */
 
-import { getCompletedBreaksForEntries } from "@/repos/breakSessionRepo";
+import { getActiveBreak, getCompletedBreaksForEntries } from "@/repos/breakSessionRepo";
 import { isShortInterruption } from "@/config/break-policy";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
@@ -13,7 +13,8 @@ import { getNowIso, getTodayDate } from "@/config/server/timestamps";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
 import { getTimeEntriesByDateRange, getTimeEntriesThroughDate, getActiveEntry } from "@/repos/timeEntryRepo";
 import { getEmployeeAbsenceDates } from "@/services/absenceService";
-import { getHolidayDatesInRange } from "@/repos/holidayRepo";
+import { getWorkCalendar } from "@/services/workCalendar";
+import type { WorkCalendar } from "@/services/swissCalendar";
 import {
   addDays,
   getWeekMonday,
@@ -114,15 +115,18 @@ export async function GET(request: Request) {
     const [entries, activeEntry, holidayMap, balanceEntries, balanceHolidayMap, absenceDates] = await Promise.all([
       getTimeEntriesByDateRange(supabase, tenantId, employeeId, startDate, endDate),
       getActiveEntry(supabase, tenantId, employeeId),
-      getHolidayDatesInRange(supabase, bundesland, startDate, endDate),
+      getWorkCalendar(supabase, tenantId, bundesland, startDate, endDate),
       getTimeEntriesThroughDate(supabase, tenantId, employeeId, todayDate),
       hasBalancePeriod
-        ? getHolidayDatesInRange(supabase, bundesland, employeeStart, todayDate)
-        : Promise.resolve(new Map<string, string>()),
+        ? getWorkCalendar(supabase, tenantId, bundesland, employeeStart, todayDate)
+        : Promise.resolve<WorkCalendar>(new Map()),
       getEmployeeAbsenceDates(supabase, tenantId, employeeId,
         startDate < employeeStart ? startDate : employeeStart, todayDate),
     ]);
 
+    const pausedSince = holidayMap.rules && activeEntry?.status === "paused"
+      ? (await getActiveBreak(supabase, tenantId, activeEntry.id))?.break_start : undefined;
+    const workUntil = pausedSince ?? nowIso;
     const excludedDates = new Set([...holidayMap.keys(), ...absenceDates]);
     const balanceExcludedDates = new Set([...balanceHolidayMap.keys(), ...absenceDates]);
 
@@ -136,7 +140,7 @@ export async function GET(request: Request) {
       shortInterruptions: shortInterruptions.filter((session) => session.time_entry_id === entry.id),
       netMinutes: entry.clock_out
         ? netMinutesForEntry(entry)
-        : netMinutesForRunningEntry(entry, nowIso),
+        : netMinutesForRunningEntry(entry, workUntil),
     }));
 
     // Group entries by week and calculate overtime per week
@@ -152,6 +156,7 @@ export async function GET(request: Request) {
         targetEnd,
         excludedDates,
         employee,
+        holidayMap.halfDays,
       );
 
       let workedMinutes = weekEntries
@@ -162,7 +167,7 @@ export async function GET(request: Request) {
         activeEntry &&
         getWeekMonday(activeEntry.date) === weekMonday
       ) {
-        workedMinutes += netMinutesForRunningEntry(activeEntry, nowIso);
+        workedMinutes += netMinutesForRunningEntry(activeEntry, workUntil);
       }
 
       const overtime = workedMinutes - targetMin;
@@ -183,20 +188,21 @@ export async function GET(request: Request) {
           todayDate,
           balanceExcludedDates,
           employee,
+          balanceHolidayMap.halfDays,
         )
       : 0;
     const cumulativeOvertimeMinutes = calculateRunningOvertimeBalance(
       balanceEntries,
       balanceTargetMinutes,
       employee?.initial_overtime_minutes ?? 0,
-      nowIso,
+      workUntil,
     );
 
     const dailyTargets: Record<string, number> = {};
     for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
       dailyTargets[date] = date < employeeStart || date > todayDate || excludedDates.has(date)
         ? 0
-        : scheduledEmployeeMinutesForDate(employee, date);
+        : scheduledEmployeeMinutesForDate(employee, date, holidayMap.halfDays);
     }
 
     const response: MyTimesResponse = {

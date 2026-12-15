@@ -4,7 +4,7 @@ import { formatDateFullDE } from "@/config/client/date-utils";
 import { ContactConsentField } from "@/components/contact-consent-field";
 import { TEAM_SIZE_LABELS } from "@/types/onboarding";
 import type { SetupCompanyInput, SetupProfileInput } from "@/types/setup";
-import { getBundeslandLabel } from "@/types/tenant";
+import { regionLabel } from "@/types/region";
 import { formatWorkMinutes, totalScheduleMinutes, type WorkSchedule } from "@/types/work-schedule";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -66,7 +66,7 @@ export function SetupReviewStep({
                   {profile.initialOvertimeHours !== 0 && <> · Startsaldo <span>{formatHours(profile.initialOvertimeHours)}</span></>}
                 </>}
               </>}
-              {key === "company" && <><strong>{company.companyName}</strong> · <span>{getBundeslandLabel(company.bundesland)}</span>{company.plannedTeamSize && " · " + TEAM_SIZE_LABELS[company.plannedTeamSize]}</>}
+              {key === "company" && <><strong>{company.companyName}</strong> · <span>{company.country === "CH" ? "Schweiz" : "Deutschland"}</span> · <span>{regionLabel(company.bundesland)}</span>{company.plannedTeamSize && " · " + TEAM_SIZE_LABELS[company.plannedTeamSize]}</>}
               {key === "schedule" && <><strong>{formatWorkMinutes(totalScheduleMinutes(schedule))}/Woche</strong> · {Object.values(schedule).filter(Boolean).length} Arbeitstage</>}
               {key === "invite" && invites.map((invite, i) => <p key={i}>{invite.firstName} {invite.lastName} · {invite.email}</p>)}
             </dd>

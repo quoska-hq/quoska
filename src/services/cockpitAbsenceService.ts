@@ -26,13 +26,15 @@ export function countEmployeeAbsenceDays(
   employeeId: string,
   dates: string[],
   absences: CockpitAbsences,
+  halfDays?: ReadonlyMap<string, string>,
 ): { leaveDays: number; sickDays: number } {
   let leaveDays = 0;
   let sickDays = 0;
   for (const date of dates) {
     const type = absenceTypeOnDate(employeeId, date, absences);
-    if (type === "leave") leaveDays++;
-    if (type === "sick") sickDays++;
+    const amount = halfDays?.has(date) ? 0.5 : 1;
+    if (type === "leave") leaveDays += amount;
+    if (type === "sick") sickDays += amount;
   }
   return { leaveDays, sickDays };
 }

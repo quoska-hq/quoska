@@ -1,7 +1,7 @@
 /**
- * Retention Service — Data retention enforcement (§16 Abs. 2 ArbZG).
+ * Retention Service — Time entry retention by country.
  *
- * Handles 2-year soft-deletion of old time entries.
+ * Preserve German defaults and Swiss records under Art. 73 ArGV 1.
  * Audit records are preserved (retained for legal defense).
  *
  * This file is in the Services layer. It imports from Repos.
@@ -21,7 +21,11 @@ const RETENTION_PERIOD_DAYS = 730;
  * Entries with clock_in before this date should be soft-deleted.
  * @param nowIso - Current ISO timestamp (server-generated)
  */
-export function calculateCutoffDate(nowIso: string): string {
+export function calculateCutoffDate(nowIso: string, country = "DE"): string {
+  if (country === "CH") {
+    // Keep five full calendar years after the end of the record year.
+    return String(Number(nowIso.slice(0, 4)) - 5) + "-01-01";
+  }
   const ms = Date.parse(nowIso);
   const cutoffMs = ms - RETENTION_PERIOD_DAYS * 86_400_000;
   // Use epoch-based conversion to avoid new Date()
@@ -30,16 +34,19 @@ export function calculateCutoffDate(nowIso: string): string {
 
 /**
  * Run retention cleanup for a tenant.
- * Soft-deletes time entries older than 2 years.
+ * Soft-deletes time entries beyond the applicable cutoff.
  * Returns the number of entries deleted.
  */
 export async function runRetentionForTenant(
   supabase: SupabaseClient,
   tenantId: string,
   nowIso: string,
+  country = "DE",
 ): Promise<number> {
-  const cutoffDate = calculateCutoffDate(nowIso);
-  const expiredIds = await getExpiredEntries(supabase, tenantId, cutoffDate);
+  const cutoffDate = calculateCutoffDate(nowIso, country);
+  // Midnight on 1 January in Zurich falls on the previous UTC date.
+  const cutoff = country === "CH" ? cutoffDate + "T00:00:00+01:00" : cutoffDate;
+  const expiredIds = await getExpiredEntries(supabase, tenantId, cutoff);
 
   if (expiredIds.length === 0) return 0;
 

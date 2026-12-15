@@ -8,6 +8,7 @@
  * Timestamps are never generated here; `nowIso` is passed in by callers.
  */
 
+import { swissCompliance, type SwissWeek } from "@/services/swissWorkingTime";
 import type { ComplianceWarning, ComplianceStatus } from "@/types/compliance";
 import type { TimeEntry } from "@/types/database";
 
@@ -197,6 +198,8 @@ export function getWeeklyLimitWarnings(
 // ---------------------------------------------------------------------------
 
 interface FullComplianceParams {
+  swiss?: SwissWeek;
+  pausedSince?: string;
   activeEntry: TimeEntry | null;
   completedSessionEntries?: TimeEntry[];
   weekEntries: TimeEntry[];
@@ -208,6 +211,7 @@ interface FullComplianceParams {
 export function getFullComplianceStatus(
   params: FullComplianceParams,
 ): ComplianceStatus {
+  if (params.swiss) return swissCompliance(params, params.swiss);
   const { activeEntry, weekEntries, lastCompletedEntry, nowIso } = params;
 
   const warnings: ComplianceWarning[] = [];

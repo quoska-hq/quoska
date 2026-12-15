@@ -13,6 +13,7 @@ import {
   formatWorkMinutes,
   totalScheduleMinutes,
   workScheduleSchema,
+  workScheduleFromWeeklyHours,
   sameSchedule,
   type WorkdayKey,
   type WorkSchedule,
@@ -24,6 +25,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 interface WorkScheduleEditorProps {
   value: WorkSchedule;
+  swiss?: boolean;
   onChange: (schedule: WorkSchedule) => void;
   onValidityChange?: (valid: boolean) => void;
 }
@@ -39,6 +41,7 @@ function activeDays(schedule: WorkSchedule): WorkdayKey[] {
 }
 
 export function WorkScheduleEditor({
+  swiss = false,
   value,
   onChange,
   onValidityChange,
@@ -48,7 +51,11 @@ export function WorkScheduleEditor({
   const [weeklyMinutes, setWeeklyMinutes] = useState(String(totalMinutes % 60));
   const [selectedDays, setSelectedDays] = useState<WorkdayKey[]>(activeDays(value));
   const [validationError, setValidationError] = useState<string | null>(null);
-  const activePreset = PRESETS.find((preset) => sameSchedule(value, preset.value));
+  const presets = swiss ? [
+    { label: "42 Std. · 5 Tage", value: workScheduleFromWeeklyHours(42) },
+    PRESETS[0], PRESETS[1],
+  ] : PRESETS;
+  const activePreset = presets.find((preset) => sameSchedule(value, preset.value));
   const [customOpen, setCustomOpen] = useState(() => !activePreset);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -97,7 +104,7 @@ export function WorkScheduleEditor({
     const distributed = evenlyDistributeWorkMinutes(requestedTotal, days);
     if (!distributed) {
       reportError(
-        "Diese Zeit lässt sich nicht legal verteilen: Pro Arbeitstag sind höchstens 10 Stunden möglich.",
+        "Diese Zeit lässt sich nicht verteilen. Pro Arbeitstag sind höchstens 10 Stunden möglich.",
       );
       return;
     }
@@ -159,7 +166,7 @@ export function WorkScheduleEditor({
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PRESETS.map((preset) => {
+        {presets.map((preset) => {
           const active = !customOpen && activePreset?.label === preset.label;
           return (
             <button

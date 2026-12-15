@@ -8,6 +8,7 @@ import { totalScheduleMinutes, type WorkSchedule } from "@/types/work-schedule";
 
 interface SetupScheduleStepProps {
   forTeam?: boolean;
+  swissLimit?: number;
   schedule: WorkSchedule;
   setSchedule: (schedule: WorkSchedule) => void;
   onSubmit: () => Promise<void>;
@@ -18,6 +19,7 @@ interface SetupScheduleStepProps {
 
 export function SetupScheduleStep({
   forTeam = false,
+  swissLimit,
   schedule,
   setSchedule,
   onSubmit,
@@ -38,7 +40,10 @@ export function SetupScheduleStep({
       </div>
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <WorkScheduleEditor value={schedule} onChange={setSchedule} onValidityChange={setEditorValid} />
+      {swissLimit && <p className="text-sm text-muted-foreground">
+        Das vereinbarte Pensum ist die Sollzeit. Für die Überzeit gilt die gewählte Höchstarbeitszeit von {swissLimit} Stunden pro Woche.
+      </p>}
+      <WorkScheduleEditor swiss={!!swissLimit} value={schedule} onChange={setSchedule} onValidityChange={setEditorValid} />
 
       <div className="flex gap-2">
         <Button variant="outline" className="flex-1" onClick={onBack}>Zurück</Button>

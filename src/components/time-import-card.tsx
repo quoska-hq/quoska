@@ -64,7 +64,7 @@ export function TimeImportCard() {
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
         {result && !editing && !completed && <div className="space-y-4">
           <h3 className="text-sm font-semibold">Prüfe deine Arbeitszeiten</h3>
-          <TimeImportPreview result={result} />
+          <TimeImportPreview result={result} swiss={state.timezone === "Europe/Zurich"} />
           {result.errorCount === 0 && result.readyCount > 0 && <p className="text-sm text-muted-foreground">Mit dem Import werden die neuen Zeiten für die zugeordneten Mitarbeiter gespeichert und protokolliert.</p>}
           {result.errorCount === 0 && result.readyCount === 0 && <p className="text-sm">Alle Einträge sind bereits vorhanden. Du musst nichts mehr importieren.</p>}
           <div className="flex flex-wrap gap-3">

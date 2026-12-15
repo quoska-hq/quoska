@@ -27,8 +27,10 @@ export function workdayForDate(date: string): WorkdayKey {
 export function scheduledEmployeeMinutesForDate(
   employee: EmployeeWorkSchedule | null | undefined,
   date: string,
+  halfDays?: ReadonlyMap<string, string>,
 ): number {
-  return employeeScheduleForDate(employee, date)[workdayForDate(date)];
+  const planned = employeeScheduleForDate(employee, date)[workdayForDate(date)];
+  return halfDays?.has(date) ? Math.round(planned / 2) : planned;
 }
 
 export function calculateEmployeeScheduleTargetMinutesForRange(
@@ -36,11 +38,12 @@ export function calculateEmployeeScheduleTargetMinutesForRange(
   endDate: string,
   excludedDates: ReadonlySet<string> | ReadonlyMap<string, unknown>,
   employee: EmployeeWorkSchedule | null | undefined,
+  halfDays?: ReadonlyMap<string, string>,
 ): number {
   let target = 0;
   for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
     if (!excludedDates.has(date)) {
-      target += scheduledEmployeeMinutesForDate(employee, date);
+      target += scheduledEmployeeMinutesForDate(employee, date, halfDays);
     }
   }
   return target;

@@ -1,9 +1,10 @@
+import { swissRulesSchema } from "@/types/region";
 import { NextResponse } from "next/server";
 import { createAdminClient, createClient } from "@/config/supabase/server";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
 import { updateTimeTrackingSettingsSchema } from "@/types/time-tracking";
 
-const settingsColumns = "automatic_breaks_enabled,missing_time_approval_required";
+const settingsColumns = "country,bundesland,swiss_rules,automatic_breaks_enabled,missing_time_approval_required";
 
 export async function GET() {
   const supabase = await createClient();
@@ -23,6 +24,9 @@ export async function GET() {
 
   return NextResponse.json({
     data: {
+      country: data.country,
+      region: data.bundesland,
+      swissRules: data.country === "CH" ? swissRulesSchema.parse(data.swiss_rules) : undefined,
       automaticBreaksEnabled: data.automatic_breaks_enabled,
       missingTimeApprovalRequired: data.missing_time_approval_required,
     },
@@ -52,22 +56,36 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ data: null, error: "Nur Administratoren können diese Einstellung ändern" }, { status: 403 });
   }
 
-  const { automaticBreaksEnabled, missingTimeApprovalRequired } = parsed.data;
-  const { data, error } = await admin
+  const { automaticBreaksEnabled, missingTimeApprovalRequired, swissRules } = parsed.data;
+  if (swissRules && automaticBreaksEnabled) {
+    return NextResponse.json({ data: null, error: "In der Schweiz werden tatsächliche Pausen erfasst." }, { status: 400 });
+  }
+  const update = admin
     .from("tenants")
     .update({
+      ...(swissRules ? { swiss_rules: swissRules } : {}),
       ...(automaticBreaksEnabled === undefined ? {} : { automatic_breaks_enabled: automaticBreaksEnabled }),
       ...(missingTimeApprovalRequired === undefined ? {} : { missing_time_approval_required: missingTimeApprovalRequired }),
     })
-    .eq("id", authResult.data.tenantId)
+    .eq("id", authResult.data.tenantId);
+  if (swissRules) update.eq("country", "CH");
+  if (swissRules?.area) update.eq("bundesland", swissRules.area.slice(0, 5));
+  if (automaticBreaksEnabled) update.eq("country", "DE");
+  const { data, error } = await update
     .select(settingsColumns)
-    .single();
+    .maybeSingle();
+  if (!error && !data) {
+    return NextResponse.json({ data: null, error: "Die Einstellung passt nicht zum Land der Firma." }, { status: 400 });
+  }
   if (error || !data) {
     return NextResponse.json({ data: null, error: "Einstellung konnte nicht gespeichert werden" }, { status: 500 });
   }
 
   return NextResponse.json({
     data: {
+      country: data.country,
+      region: data.bundesland,
+      swissRules: data.country === "CH" ? swissRulesSchema.parse(data.swiss_rules) : undefined,
       automaticBreaksEnabled: data.automatic_breaks_enabled,
       missingTimeApprovalRequired: data.missing_time_approval_required,
     },

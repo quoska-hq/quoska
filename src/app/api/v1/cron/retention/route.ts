@@ -1,7 +1,7 @@
 /**
  * POST /api/v1/cron/retention
  *
- * Cron job: Soft-delete time entries older than 2 years (§16 Abs. 2 ArbZG).
+ * Cron job: Soft-delete time entries beyond the applicable national retention period.
  * Audit records are preserved.
  *
  * Should be called daily. Protected by a CRON_SECRET.
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     // Get all tenants
     const { data: tenants } = await supabase
       .from("tenants")
-      .select("id");
+      .select("id, country");
 
     let totalDeleted = 0;
 
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
         supabase,
         tenant.id,
         nowIso,
+        tenant.country,
       );
       totalDeleted += deleted;
     }

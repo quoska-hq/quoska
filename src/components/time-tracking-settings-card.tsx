@@ -1,5 +1,7 @@
 "use client";
 
+import { SwissCalendarEditor } from "@/components/swiss-calendar-editor";
+import { isCanton } from "@/types/region";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Coffee, Info } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +29,10 @@ export function TimeTrackingSettingsCard() {
       if (!response.ok || !json.data) throw new Error(json.error ?? "Einstellung konnte nicht gespeichert werden");
       return json.data as TimeTrackingSettings;
     },
-    onSuccess: (updated) => queryClient.setQueryData(["timeTrackingSettings"], updated),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["timeTrackingSettings"], updated);
+      void queryClient.invalidateQueries();
+    },
   });
 
   const enabled = data?.automaticBreaksEnabled ?? true;
@@ -36,7 +41,16 @@ export function TimeTrackingSettingsCard() {
 
   return (
     <>
-      <Card>
+      {data?.country === "CH" && data.swissRules && isCanton(data.region) ? (
+        <Card>
+          <CardHeader><CardTitle>Schweiz · Feiertage und Arbeitszeit</CardTitle></CardHeader>
+          <CardContent>
+            <SwissCalendarEditor key={JSON.stringify(data.swissRules)} canton={data.region}
+              value={data.swissRules} onSave={(swissRules) => mutation.mutate({ swissRules })}
+              saving={mutation.isPending} />
+          </CardContent>
+        </Card>
+      ) : <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Coffee className="size-4 text-[#6658d3]" />
@@ -67,7 +81,7 @@ export function TimeTrackingSettingsCard() {
             das Cockpit an eine gemeinsame Prüfung.
           </div>
         </CardContent>
-      </Card>
+      </Card>}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

@@ -9,6 +9,8 @@ export interface Tenant {
   name: string;
   plan: "free" | "team" | "pro";
   stripe_customer_id: string | null;
+  country?: import("./region").Country;
+  swiss_rules?: import("./region").SwissRules;
   bundesland: string | null;
   default_work_schedule?: WorkSchedule;
   automatic_breaks_enabled?: boolean;

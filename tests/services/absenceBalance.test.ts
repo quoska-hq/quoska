@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 const { ranges, holidays } = vi.hoisted(() => ({ ranges: vi.fn(), holidays: vi.fn() }));
 vi.mock("@/repos/employeeAbsenceRepo", () => ({ getEmployeeAbsenceRanges: ranges }));
-vi.mock("@/repos/holidayRepo", () => ({ getHolidaysInRange: holidays }));
+vi.mock("@/repos/holidayRepo", () => ({ getHolidayDatesInRange: holidays }));
 import { getEmployeeAbsenceDates } from "@/services/absenceService";
 import { calculateWorkDaysCount } from "@/services/leaveHelpers";
 import { calculateScheduleTargetMinutesForRange } from "@/services/workScheduleService";
@@ -27,11 +27,11 @@ describe("absence balances", () => {
     })).toBe(420);
   });
   it("counts absence days against the model in force on each day", async () => {
-    holidays.mockResolvedValue([{ date: "2026-08-11" }]);
+    holidays.mockResolvedValue(new Map([["2026-08-11", "Feiertag"]]));
     const weekendSchedule = {
       monday: 0, tuesday: 0, wednesday: 0, thursday: 0, friday: 0, saturday: 480, sunday: 0,
     };
-    const count = await calculateWorkDaysCount({} as SupabaseClient, "berlin", "2026-08-10", "2026-08-16", {
+    const count = await calculateWorkDaysCount({} as SupabaseClient, "tenant", "berlin", "2026-08-10", "2026-08-16", {
       work_schedule: DEFAULT_WORK_SCHEDULE,
       work_schedule_history: { "2026-08-12": weekendSchedule },
     });

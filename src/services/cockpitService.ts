@@ -15,7 +15,8 @@ import {
 } from "@/services/cockpitAbsenceService";
 import { buildCockpitActions } from "@/services/cockpitInsightsService";
 import { getEmployeesByTenant } from "@/repos/employeeRepo";
-import { getHolidayDatesInRange } from "@/repos/holidayRepo";
+import { getWorkCalendar } from "@/services/workCalendar";
+import type { WorkCalendar } from "@/services/swissCalendar";
 import { getApprovedLeavesForTenant } from "@/repos/leaveRepo";
 import { getActiveSickForTenant } from "@/repos/sickEntryRepo";
 import {
@@ -38,7 +39,7 @@ interface CockpitBuildInput {
   audits: CockpitAuditRecord[];
   absences: CockpitAbsences;
   corrections: CorrectionRequestWithEntry[];
-  holidaysByState: Map<string, ReadonlyMap<string, string>>;
+  holidaysByState: Map<string, WorkCalendar>;
   tenantState: string;
   startDate: string;
   endDate: string;
@@ -50,12 +51,12 @@ interface CockpitBuildInput {
 function employeeTarget(
   employee: Employee,
   dates: string[],
-  holidaysByState: Map<string, ReadonlyMap<string, string>>,
+  holidaysByState: Map<string, WorkCalendar>,
   tenantState: string,
   absences: CockpitAbsences,
 ): number {
   const state = employee.bundesland ?? tenantState;
-  const holidays = holidaysByState.get(state) ?? new Map<string, string>();
+  const holidays: WorkCalendar = holidaysByState.get(state) ?? new Map<string, string>();
   const joinedOn = employmentStartDate(employee);
   return dates.reduce((total, date) => {
     if (
@@ -63,7 +64,7 @@ function employeeTarget(
       holidays.has(date) ||
       absenceTypeOnDate(employee.id, date, absences)
     ) return total;
-    return total + scheduledEmployeeMinutesForDate(employee, date);
+    return total + scheduledEmployeeMinutesForDate(employee, date, holidays.halfDays);
   }, 0);
 }
 
@@ -135,7 +136,7 @@ function buildEmployeeRows(
         ? "running"
         : "off";
     const state = employee.bundesland ?? input.tenantState;
-    const holidays = input.holidaysByState.get(state) ?? new Map<string, string>();
+    const holidays: WorkCalendar = input.holidaysByState.get(state) ?? new Map<string, string>();
     const joinedOn = employmentStartDate(employee);
     const scheduledDates = dates.filter((date) =>
       date >= joinedOn &&
@@ -145,6 +146,7 @@ function buildEmployeeRows(
       employee.id,
       scheduledDates,
       input.absences,
+      holidays.halfDays,
     );
     return {
       id: employee.id,
@@ -250,7 +252,7 @@ export async function getAdminCockpit(
   const states = [...new Set(employees.map((employee) => employee.bundesland ?? tenantState))];
   const holidayRows = await Promise.all(states.map(async (state) => [
     state,
-    await getHolidayDatesInRange(supabase, state, missingEntryStart, endDate),
+    await getWorkCalendar(supabase, tenantId, state, missingEntryStart, endDate),
   ] as const));
   return success(buildCockpitData({
     employees,

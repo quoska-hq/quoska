@@ -23,7 +23,7 @@ export function TimeImportSettings({ state }: { state: TimeImportState }) {
         {columns.break === undefined && <p className="text-muted-foreground">Keine Pausenspalte zugeordnet: Es werden 0 Minuten Pause übernommen.</p>}
         {ignored > 0 && <p className="text-xs text-muted-foreground">{ignored} weitere {ignored === 1 ? "Spalte wird" : "Spalten werden"} nicht übernommen.</p>}
         <p className="text-muted-foreground">
-          Zeitzone: {state.timezone === "UTC" ? "UTC" : "Deutschland (Europe/Berlin)"}
+          Zeitzone: {state.timezone === "UTC" ? "UTC" : state.timezone === "Europe/Zurich" ? "Schweiz (Europe/Zurich)" : "Deutschland (Europe/Berlin)"}
           {state.dateFormat && <> · Datum: {dateLabels[state.dateFormat]}</>}
         </p>
         {state.missingColumns && <p className="text-destructive">Ordne unten Startdatum, Beginn und Ende oder Arbeitsdauer zu.</p>}
@@ -53,7 +53,7 @@ export function TimeImportSettings({ state }: { state: TimeImportState }) {
           </label>
           <label className="space-y-2 text-sm"><span>Zeitzone der Datei</span>
             <select className={importSelectClass} value={state.timezone} onChange={(e) => state.changeTimezone(e.target.value as typeof state.timezone)}>
-              <option value="Europe/Berlin">Deutschland (Europe/Berlin)</option><option value="UTC">UTC</option>
+              <option value="Europe/Berlin">Deutschland (Europe/Berlin)</option><option value="Europe/Zurich">Schweiz (Europe/Zurich)</option><option value="UTC">UTC</option>
             </select>
           </label>
           {columns.duration !== undefined && <label className="space-y-2 text-sm"><span>Format der Arbeitsdauer</span>
