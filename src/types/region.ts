@@ -46,11 +46,15 @@ export const swissRulesSchema = z.object({
   weeklyLimit: z.union([z.literal(45), z.literal(50)]).default(45),
   flexitime: z.boolean().default(false),
   area: z.enum(Object.keys(swissAreas) as [SwissArea, ...SwissArea[]]).optional(),
-  days: z.array(z.object({
-    date: z.string().date().regex(/^[1-9]/),
-    name: z.string().trim().min(1).max(80),
-    kind: z.enum(["statutory", "full", "half"]),
-  }).strict()).max(500).default([]),
+  // Check size before Zod 3 visits each entry and builds per-day errors.
+  days: z.preprocess(
+    (days) => Array.isArray(days) && days.length > 500 ? null : days,
+    z.array(z.object({
+      date: z.string().date().regex(/^[1-9]/),
+      name: z.string().trim().min(1).max(80),
+      kind: z.enum(["statutory", "full", "half"]),
+    }).strict()),
+  ).default([]),
 }).strict().refine(({ days }) => new Set(days.map((day) => day.date)).size === days.length,
   "Jedes Datum kann nur einmal eingetragen werden.");
 export type SwissRules = z.infer<typeof swissRulesSchema>;

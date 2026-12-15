@@ -27,6 +27,11 @@ describe("country and calendar isolation", () => {
   ])("validates %s and %s", (country, bundesland, valid) => {
     expect(setupCompanySchema.safeParse({ companyName: "Test", country, bundesland }).success).toBe(valid);
   });
+  it("rejects oversized calendars before reading individual days", () => {
+    const days = new Array(501);
+    Object.defineProperty(days, 0, { get() { throw new Error("Unexpected day access"); } });
+    expect(swissRulesSchema.safeParse({ days }).success).toBe(false);
+  });
   it("rejects duplicate or invalid dates", () => {
     expect(swissRulesSchema.safeParse({ days: [...rules.days, rules.days[0]] }).success).toBe(false);
     expect(swissRulesSchema.safeParse({ days: [{ ...rules.days[0], date: "2027-02-29" }] }).success).toBe(false);
