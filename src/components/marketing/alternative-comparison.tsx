@@ -55,9 +55,9 @@ export function AlternativeComparisonContent({
                 Feste Monatsraten
               </h2>
               <p className="mt-4 leading-7 text-slate-700">
-                Kostenlos bis 3 aktive Personen. Für die ersten 100 Buchungen
-                gelten die Founder-Preise 9 € bis 10 und 59 € bis 50 Personen;
-                danach 19 € und 69 €. Enterprise ohne Personenlimit und individuelle
+                Kostenlos bis 3 aktive Personen. Team kostet bis 10 Personen 19 €,
+                Team Plus bis 25 Personen 39 € und Business bis 50 Personen 69 € im Monat.
+                Für die ersten 100 Buchungen je Tarif kosten Team 9 €, Team Plus 29 € und Business 59 €. Enterprise ohne Personenlimit und individuelle
                 Anpassungen auf Anfrage. Alle Standardfunktionen sind in jeder Stufe enthalten. Gemäß § 19
                 UStG wird derzeit keine Umsatzsteuer ausgewiesen.
               </p>

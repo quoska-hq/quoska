@@ -8,6 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/config/supabase/server";
+import { PLANS } from "@/config/plans";
 import { serverEnv } from "@/config/env";
 import { isBillingEnabled } from "@/lib/stripe";
 import { createBillingPortal } from "@/services/subscriptionService";
@@ -42,7 +43,7 @@ export async function POST() {
     const admin = createAdminClient();
     const { data: tenant } = await admin
       .from("tenants")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, plan")
       .eq("id", authResult.data.tenantId)
       .single();
 
@@ -53,9 +54,24 @@ export async function POST() {
       );
     }
 
+    // Only offer plans that fit the current team. Keep the default portal for
+    // legacy subscriptions, larger teams and unknown counts (management only).
+    const { count } = await admin.from("employees")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", authResult.data.tenantId)
+      .is("deleted_at", null);
+    const configuration = tenant.plan === "pro" || count === null
+      ? undefined
+      : count <= PLANS.team.employeeLimit!
+        ? serverEnv.STRIPE_PORTAL_CONFIGURATION_ID
+        : count <= PLANS.team_plus.employeeLimit!
+          ? serverEnv.STRIPE_PORTAL_11_25_CONFIGURATION_ID
+          : undefined;
+
     const result = await createBillingPortal(
       tenant.stripe_customer_id,
       serverEnv.NEXT_PUBLIC_APP_URL,
+      configuration,
     );
 
     if (!result.data) {

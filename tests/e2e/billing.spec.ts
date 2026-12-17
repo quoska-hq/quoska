@@ -141,6 +141,53 @@ test.describe("Billing — Open-Source Pattern (Story 8.1/8.2)", () => {
     expect(json.data.active.length).toBe(3);
   });
 
+  test("Team Plus allows 25 active employees including the admin and blocks a 26th", async ({ page }) => {
+    await clearExtraEmployees();
+    const ids: string[] = [];
+    try {
+      const { error } = await adminClient.from("tenants").update({ plan: "team_plus" }).eq("id", tenantId);
+      expect(error).toBeNull();
+      const employees = [];
+      for (let i = 0; i < 24; i++) {
+        const email = testEmail("bill-plus");
+        const { data: auth } = await adminClient.auth.admin.createUser({ email, email_confirm: true });
+        ids.push(auth.user!.id);
+        employees.push({
+          tenant_id: tenantId, user_id: auth.user!.id, email, first_name: "Test",
+          last_name: "Plus", role: "employee",
+        });
+      }
+      const { data: members, error: insertError } = await adminClient.from("employees")
+        .insert(employees).select("id, user_id");
+      expect(insertError).toBeNull();
+      const inactive = members![0];
+      await adminClient.rpc("set_employee_claims", { user_uuid: inactive.user_id });
+      await loginAsAdmin(page);
+      const endpoint = `/api/v1/employees/${inactive.id}`;
+      expect((await page.request.put(endpoint)).ok()).toBeTruthy();
+      const status = async () => (await (await page.request.get("/api/v1/employees")).json()).data.planStatus;
+      expect(await status()).toMatchObject({ plan: "team_plus", activeCount: 24, limit: 25, canAddMore: true });
+      const invite = () => page.request.post("/api/v1/employees", {
+        data: { email: testEmail("bill-invite"), firstName: "Anna", lastName: "Plus", role: "employee", targetHoursWeek: 40 },
+      });
+      const twentyFifth = await invite();
+      expect(twentyFifth.ok()).toBeTruthy();
+      const { data: invited } = await adminClient.from("employees").select("user_id")
+        .eq("tenant_id", tenantId).eq("first_name", "Anna").single();
+      ids.push(invited!.user_id);
+      expect(await status()).toMatchObject({ activeCount: 25, limit: 25, canAddMore: false });
+      const blocked = await invite();
+      expect(blocked.status()).toBe(403);
+      expect(await blocked.json()).toMatchObject({ code: "plan_limit" });
+      const restore = await page.request.post(`${endpoint}/access`, { data: { action: "reactivate" } });
+      expect(restore.status()).toBe(409);
+      expect((await restore.json()).error).toContain("Mitarbeiterlimit");
+    } finally {
+      await clearExtraEmployees();
+      await Promise.all(ids.map((id) => adminClient.auth.admin.deleteUser(id)));
+    }
+  });
+
   test("pro plan lifts the employee limit", async ({ page }) => {
     await clearExtraEmployees();
 

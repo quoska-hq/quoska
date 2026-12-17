@@ -8,7 +8,7 @@
  * hand-built events that don't touch the SDK.
  */
 
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 import type Stripe from "stripe";
 import type { Plan } from "@/types/tenant";
 
@@ -99,6 +99,7 @@ function checkoutEvent(opts: {
   tenantId: string;
   customerId: string;
   paid: boolean;
+  priceId?: string;
 }): Stripe.Event {
   return {
     id: opts.id,
@@ -107,6 +108,7 @@ function checkoutEvent(opts: {
       object: {
         object: "checkout.session",
         client_reference_id: opts.tenantId,
+        metadata: { priceId: opts.priceId },
         customer: opts.customerId,
         payment_status: opts.paid ? "paid" : "unpaid",
       } as unknown as Record<string, unknown>,
@@ -120,6 +122,7 @@ function subscriptionEvent(opts: {
   customerId: string;
   status: string;
   tenantId?: string;
+  priceId?: string;
 }): Stripe.Event {
   return {
     id: opts.id,
@@ -129,6 +132,7 @@ function subscriptionEvent(opts: {
         object: "subscription",
         customer: opts.customerId,
         status: opts.status,
+        items: { data: [{ price: { id: opts.priceId } }] },
         metadata: opts.tenantId ? { tenantId: opts.tenantId } : {},
       } as unknown as Record<string, unknown>,
     },
@@ -243,6 +247,29 @@ describe("processWebhookEvent — idempotency", () => {
 });
 
 describe("processWebhookEvent — checkout.session.completed", () => {
+  test("maps Team Plus on payment and renewal and removes it on cancellation", async () => {
+    const supabase = makeSupabase([{ id: "t1", plan: "free", stripe_customer_id: null }]);
+    const customerId = "cus_plus";
+    const priceId = "price_plus_39";
+    vi.stubEnv("STRIPE_TEAM_PLUS_PRICE_ID", priceId);
+    try {
+      await processWebhookEvent(supabase as never, checkoutEvent({
+        id: "evt_plus", tenantId: "t1", customerId, paid: true, priceId,
+      }));
+      expect(supabase._tenants[0]).toMatchObject({ plan: "team_plus", stripe_customer_id: customerId });
+      await processWebhookEvent(supabase as never, subscriptionEvent({
+        id: "evt_renew", type: "customer.subscription.updated", customerId, status: "active", priceId,
+      }));
+      expect(supabase._tenants[0].plan).toBe("team_plus");
+      await processWebhookEvent(supabase as never, subscriptionEvent({
+        id: "evt_end", type: "customer.subscription.deleted", customerId, status: "canceled", priceId,
+      }));
+      expect(supabase._tenants[0].plan).toBe("free");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("paid checkout with an unknown price links customer but fails closed", async () => {
     const supabase = makeSupabase([{ id: "t1", plan: "free", stripe_customer_id: null }]);
     const ev = checkoutEvent({ id: "evt_co1", tenantId: "t1", customerId: "cus_X", paid: true });

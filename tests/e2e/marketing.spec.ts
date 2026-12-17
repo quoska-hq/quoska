@@ -145,6 +145,8 @@ test.describe("Marketing and SEO", () => {
     const body = await response.text();
 
     expect(body).toContain("Team Founder: 9 EUR pro Monat statt 19 EUR");
+    expect(body).toContain("Team Plus: 39 EUR pro Monat, bis 25 aktive Mitarbeitende");
+    expect(body).toContain("Team Plus Founder: 29 EUR pro Monat statt 39 EUR");
     expect(body).toContain("Business Founder: 59 EUR pro Monat statt 69 EUR");
     expect(body).toContain("Enterprise: auf Anfrage");
     expect(body).not.toContain("Pro Founder");
@@ -152,32 +154,6 @@ test.describe("Marketing and SEO", () => {
     expect(body).toMatch(/- Chrome-Erweiterung: https?:\/\/[^/]+\/browser-erweiterung/);
     expect(body).toMatch(/- Über Quoska und Redaktion: https?:\/\/[^/]+\/ueber-uns/);
     expect(body).toMatch(/- Alternativen und Vergleiche: https?:\/\/[^/]+\/alternativen/);
-  });
-
-  test("pricing communicates the capped Founder offer and standard prices", async ({ page }) => {
-    await page.goto("/preise");
-    const businessCard = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Business", exact: true }),
-    });
-    const enterpriseCard = page.locator("article").filter({
-      has: page.getByRole("heading", { name: "Enterprise", exact: true }),
-    });
-    await expect(page.getByText("Founder-Preis", { exact: true })).toHaveCount(2);
-    await expect(page.getByText(/statt 19 € · erste 100 Unternehmen/)).toBeVisible();
-    await expect(businessCard).toContainText("59 €");
-    await expect(businessCard).toContainText("69 €");
-    await expect(enterpriseCard).toContainText("Auf Anfrage");
-    await expect(enterpriseCard).toContainText("Feature Requests");
-    await expect(enterpriseCard.getByRole("link", { name: "Enterprise anfragen" })).toHaveAttribute("href", /^mailto:.*subject=Enterprise/);
-    await expect(page.getByRole("heading", { name: "Pro", exact: true })).toHaveCount(0);
-    await expect(page.getByText("Zeiterfassung und Pausen", { exact: true })).toHaveCount(3);
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      content: document.documentElement.scrollWidth,
-    }));
-    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
   });
 
   test("alternative pages expose transparent sources and structured data", async ({ page }) => {

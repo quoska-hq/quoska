@@ -55,7 +55,7 @@ export default function AgbPage() {
         (1) Gegenstand des Vertrages ist die zeitlich befristete,
         nicht-ausschließliche Einräumung eines Nutzungsrechts an der
         cloudbasierten Zeiterfassungs-Software Quoska gemäß dem gewählten
-        Tarif (Free, Team, Business oder individuell vereinbartes Enterprise-Angebot) und der jeweils aktuellen
+        Tarif (Free, Team, Team Plus, Business oder individuell vereinbartes Enterprise-Angebot) und der jeweils aktuellen
         Leistungsbeschreibung.
       </p>
       <p>
@@ -90,13 +90,15 @@ export default function AgbPage() {
       <p>
         (2) Der Tarif „Free“ ist für Betriebe mit bis zu drei aktiven
         Mitarbeitenden kostenlos. Regulär kostet „Team“ {PLANS.team.priceEur}
-        &nbsp;€ je Monat und umfasst bis zu zehn aktive Mitarbeitende,
+        &nbsp;€ je Monat und umfasst bis zu zehn aktive Mitarbeitende.
+        „Team Plus“ kostet {PLANS.team_plus.priceEur}&nbsp;€ je Monat für bis zu{" "}
+        {PLANS.team_plus.employeeLimit} aktive Mitarbeitende.
         „Business“ kostet {PLANS.business.priceEur}&nbsp;€ bei bis zu 50 aktiven
         Mitarbeitenden. Enterprise ohne Personenlimit sowie individuelle Leistungen
         werden auf Anfrage angeboten; maßgeblich ist das vereinbarte Angebot. Für die ersten {FOUNDER_OFFERS.team.maxOrganizations}{" "}
-        Buchungen des jeweiligen Tarifs gelten, vorbehaltlich der beim Checkout
+        Buchungen je Tarif bei „Team“, „Team Plus“ und „Business“ gelten, vorbehaltlich der beim Checkout
         angezeigten Verfügbarkeit, die Founder-Preise{" "}
-        {FOUNDER_OFFERS.team.priceEur}&nbsp;€ für Team und {FOUNDER_OFFERS.business.priceEur}
+        {FOUNDER_OFFERS.team.priceEur}&nbsp;€ für Team, {FOUNDER_OFFERS.team_plus.priceEur}&nbsp;€ für Team Plus und {FOUNDER_OFFERS.business.priceEur}
         &nbsp;€ für Business. Für bestehende Pro-Abonnements gelten die bei
         Buchung vereinbarten Konditionen fort. Der gebuchte
         Founder-Preis gilt, solange das entsprechende Abonnement ohne

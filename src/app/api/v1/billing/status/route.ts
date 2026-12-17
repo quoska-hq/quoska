@@ -8,7 +8,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { createClient } from "@/config/supabase/server";
+import { createAdminClient, createClient } from "@/config/supabase/server";
 import {
   getActivePlan,
   getFounderOfferStatuses,
@@ -16,7 +16,7 @@ import {
 } from "@/services/subscriptionService";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
 import { isBillingEnabled } from "@/lib/stripe";
-import { employeeLimitForPlan } from "@/config/plans";
+import { employeeLimitForPlan, priceIdForTier, SELF_SERVICE_PAID_PLANS, type SelfServicePaidPlan } from "@/config/plans";
 import type { ApiResponse } from "@/types/api";
 import type { Plan } from "@/types/tenant";
 
@@ -26,6 +26,7 @@ export interface BillingStatus {
   billingEnabled: boolean;
   /** Whether the billing/upgrade UI should be visible to this client. */
   canUpgrade: boolean;
+  availableTiers: SelfServicePaidPlan[];
   /** Employee cap for the current plan (null = unlimited). */
   employeeLimit: number | null;
   /** Limited Team launch price, checked against Stripe server-side. */
@@ -52,10 +53,15 @@ export async function GET() {
     const canUpgrade = isBillingEnabled();
     const employeeLimit = employeeLimitForPlan(plan);
     const unavailableOffer = { configured: false, available: false, remaining: null };
-    const founderOffers = canUpgrade
+    const firstPurchase = canUpgrade && plan === "free"
+      ? await createAdminClient().from("tenants").select("stripe_customer_id")
+          .eq("id", authResult.data.tenantId).single()
+      : null;
+    const founderOffers = firstPurchase?.data?.stripe_customer_id === null
       ? await getFounderOfferStatuses()
       : {
           team: unavailableOffer,
+          team_plus: unavailableOffer,
           business: unavailableOffer,
           pro: unavailableOffer,
         };
@@ -66,6 +72,7 @@ export async function GET() {
           plan,
           billingEnabled,
           canUpgrade,
+          availableTiers: canUpgrade ? SELF_SERVICE_PAID_PLANS.filter(priceIdForTier) : [],
           employeeLimit,
           founderOffers,
         },

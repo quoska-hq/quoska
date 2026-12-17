@@ -22,6 +22,7 @@ import { success, failure } from "@/types/api";
 import { getStripe } from "@/lib/stripe";
 import {
   FOUNDER_OFFERS,
+  PLANS,
   planFromStripePriceId,
   configuredPriceIds,
   type PaidPlan,
@@ -66,7 +67,7 @@ export async function getActivePlan(
  * Create a Stripe Checkout Session for upgrading to a paid tier.
  * Returns the URL the browser should redirect to. The priceId is passed in
  * session metadata so the webhook can map the completed checkout back to the
- * correct plan tier (team/business/pro).
+ * correct plan tier.
  * Throws if billing is disabled (caller should check isBillingEnabled first).
  */
 export async function createCheckout(
@@ -76,17 +77,27 @@ export async function createCheckout(
   priceId: string,
   tier: PaidPlan,
   appUrl: string,
-  founderPromotionCodeId?: string,
+  promotionCode = founderPromotionCodeId(tier),
+  existingCustomerId?: string,
 ): Promise<ApiResponse<{ url: string }>> {
   const stripe = getStripe();
   if (!stripe) return failure("Billing ist nicht aktiviert.");
   if (!priceId) return failure("Kein Preis konfiguriert.");
 
-  const founderOffer =
-    founderPromotionCodeId
-      ? await retrieveFounderOfferStatus(stripe, founderPromotionCodeId, tier)
-      : { configured: false, available: false, remaining: null };
-  const applyFounderOffer = founderOffer.available && !!founderPromotionCodeId;
+  if (tier === "team_plus") {
+    const price = await stripe.prices.retrieve(priceId);
+    if (
+      !price.active || price.currency !== "eur" || price.billing_scheme !== "per_unit" ||
+      price.unit_amount !== Number(PLANS.team_plus.priceEur) * 100 ||
+      price.recurring?.interval !== "month" || price.recurring.interval_count !== 1 ||
+      price.recurring.usage_type !== "licensed" || price.transform_quantity
+    ) {
+      return failure("Der Monatspreis für Team Plus ist nicht korrekt konfiguriert.");
+    }
+  }
+
+  const applyFounderOffer = !existingCustomerId && promotionCode &&
+    (await retrieveFounderOfferStatus(stripe, promotionCode, tier)).available;
   const metadata = {
     tenantId,
     tenantName,
@@ -99,10 +110,12 @@ export async function createCheckout(
     mode: "subscription",
     line_items: [{ price: priceId, quantity: 1 }],
     ...(applyFounderOffer
-      ? { discounts: [{ promotion_code: founderPromotionCodeId }] }
+      ? { discounts: [{ promotion_code: promotionCode }] }
       : {}),
     client_reference_id: tenantId,
-    customer_email: customerEmail,
+    ...(existingCustomerId
+      ? { customer: existingCustomerId, customer_update: { name: "auto" as const } }
+      : { customer_email: customerEmail }),
     billing_address_collection: "required",
     tax_id_collection: { enabled: true },
     metadata,
@@ -120,7 +133,7 @@ export async function createCheckout(
 /** Public-safe availability summary for the authenticated billing UI. */
 export async function getFounderOfferStatuses(): Promise<FounderOfferStatuses> {
   const entries = await Promise.all(
-    (["team", "business", "pro"] as const).map(async (tier) => [
+    (Object.keys(FOUNDER_OFFERS) as PaidPlan[]).map(async (tier) => [
       tier,
       await getFounderOfferStatus(tier),
     ] as const),
@@ -200,6 +213,7 @@ export function founderOfferStatusFromPromotionCode(
 function founderPromotionCodeId(tier: PaidPlan): string | undefined {
   return {
     team: serverEnv.STRIPE_TEAM_FOUNDER_PROMOTION_CODE_ID,
+    team_plus: serverEnv.STRIPE_TEAM_PLUS_FOUNDER_PROMOTION_CODE_ID,
     business: serverEnv.STRIPE_BUSINESS_FOUNDER_PROMOTION_CODE_ID,
     pro: serverEnv.STRIPE_PRO_FOUNDER_PROMOTION_CODE_ID,
   }[tier];
@@ -211,11 +225,13 @@ function founderPromotionCodeId(tier: PaidPlan): string | undefined {
 export async function createBillingPortal(
   stripeCustomerId: string,
   appUrl: string,
+  configuration?: string,
 ): Promise<ApiResponse<{ url: string }>> {
   const stripe = getStripe();
   if (!stripe) return failure("Billing ist nicht aktiviert.");
   const session = await stripe.billingPortal.sessions.create({
     customer: stripeCustomerId,
+    ...(configuration ? { configuration } : {}),
     return_url: `${appUrl}/app/settings`,
   });
   return success({ url: session.url });
@@ -237,7 +253,7 @@ export type WebhookResult =
  * the same event id is a no-op.
  *
  * Handled events:
- *  - checkout.session.completed → link customer to tenant; if paid, set pro
+ *  - checkout.session.completed → link customer to tenant; if paid, set purchased plan
  *  - customer.subscription.created/updated/deleted → sync plan from status
  */
 export async function processWebhookEvent(

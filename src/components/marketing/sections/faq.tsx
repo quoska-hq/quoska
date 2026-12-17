@@ -5,7 +5,7 @@ export const FAQ = [
   },
   {
     q: "Was kostet Quoska?",
-    a: "Bis zu 3 Mitarbeitende sind kostenlos. Für die ersten 100 Buchungen je Tarif kosten Team 9 € und Business 59 € im Monat, danach 19 € und 69 €. Enterprise für unbegrenzt viele Mitarbeitende sowie individuelle Funktionen, Integrationen und Automatisierungen bieten wir auf Anfrage an. Gemäß § 19 UStG wird derzeit keine Umsatzsteuer ausgewiesen.",
+    a: "Bis zu 3 Mitarbeitende sind kostenlos. Team kostet bis 10 Personen 19 € im Monat, Team Plus bis 25 Personen 39 € und Business bis 50 Personen 69 €. Die Preise gelten für das ganze Team. Für die ersten 100 Buchungen je Tarif kosten Team 9 €, Team Plus 29 € und Business 59 € im Monat. Enterprise für unbegrenzt viele Mitarbeitende sowie individuelle Funktionen, Integrationen und Automatisierungen bieten wir auf Anfrage an. Gemäß § 19 UStG wird derzeit keine Umsatzsteuer ausgewiesen.",
   },
   {
     q: "Kann ich meine bisherigen Arbeitszeiten importieren?",

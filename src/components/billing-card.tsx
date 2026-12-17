@@ -5,9 +5,6 @@
  * STRIPE_*_PRICE_ID set + secret key), and only for admins. On the open-source
  * / self-host build (no keys) this renders nothing — the whole billing surface
  * is hidden.
- *
- * Tiers (centralized in @/config/plans):
- *   free €0 ≤3 · paid tiers €19/€69/€129 (€9/€59/€99 Founder)
  */
 
 "use client";
@@ -16,29 +13,15 @@ import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiResponse } from "@/types/api";
-import type { Plan } from "@/types/tenant";
+import type { BillingStatus } from "@/app/api/v1/billing/status/route";
 import { ENTERPRISE_CONTACT_URL } from "@/config/enterprise";
-import { FOUNDER_OFFERS, PLANS, SELF_SERVICE_PAID_PLANS } from "@/config/plans";
+import { founderOfferForPlan, PLANS, type SelfServicePaidPlan } from "@/config/plans";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkles, Check, X, AlertCircle } from "lucide-react";
 import { BillingInterest } from "@/components/billing-interest";
-
-interface BillingStatus {
-  plan: Plan;
-  billingEnabled: boolean;
-  canUpgrade: boolean;
-  employeeLimit: number | null;
-  founderOffers: Record<"team" | "business" | "pro", {
-    configured: boolean;
-    available: boolean;
-    remaining: number | null;
-  }>;
-}
-
-const PAID_TIERS = SELF_SERVICE_PAID_PLANS;
 
 export function BillingCard() {
   const queryClient = useQueryClient();
@@ -76,7 +59,7 @@ export function BillingCard() {
 
   const currentPlan = data?.plan ?? "free";
 
-  const startCheckout = async (tier: "team" | "business") => {
+  const startCheckout = async (tier: SelfServicePaidPlan) => {
     setActionError(null);
     setPendingAction(`checkout-${tier}`);
     try {
@@ -165,71 +148,65 @@ export function BillingCard() {
               </div>
               <div className="text-right text-sm text-muted-foreground">
                 {data.employeeLimit !== null
-                  ? `bis ${data.employeeLimit} Mitarbeiter`
+                  ? `bis ${data.employeeLimit} Mitarbeitende`
                   : "Unbegrenzt"}
               </div>
             </div>
 
-            {/* Tier upgrade grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              {PAID_TIERS.map((tier) => {
+            <div className="grid gap-3 pt-2 sm:grid-cols-3">
+              {data.availableTiers.map((tier) => {
                 const cfg = PLANS[tier];
-                const offer = FOUNDER_OFFERS[tier];
+                const offer = founderOfferForPlan(tier);
+                const promo = currentPlan === "free" && offer ? data.founderOffers[offer.plan] : null;
                 const isCurrent = currentPlan === tier;
-                const hasFounderPrice = data.founderOffers[tier].available;
-                const displayedPrice = hasFounderPrice
-                  ? offer.priceEur
-                  : cfg.priceEur;
+                const isPlus = tier === "team_plus";
                 return (
                   <div
                     key={tier}
-                    className={`border p-3 ${
-                      isCurrent ? "border-[#6658d3] bg-[#efede7]" : "border-border bg-white"
+                    className={`flex flex-col gap-1 border p-4 ${
+                      isCurrent ? "border-[#6658d3] bg-[#efede7]"
+                        : isPlus ? "border-[#c5bef5] bg-[#f3f1ff]" : "border-border bg-white"
                     }`}
                   >
-                    <p className="text-sm font-semibold">{cfg.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {displayedPrice} €/Monat
-                      {hasFounderPrice && (
-                        <span className="ml-1">
-                          statt <span className="line-through">{cfg.priceEur} €</span>
-                        </span>
-                      )}
+                    <p className="text-sm font-semibold">
+                      {cfg.label}
+                      {isCurrent && <span className="ml-2 text-xs text-[#5145ad]">Aktuell</span>}
                     </p>
-                    {hasFounderPrice && (
-                      <p className="mt-1 text-[11px] font-medium text-[#5548ba]">
-                        Founder-Preis
-                        {data.founderOffers[tier].remaining !== null
-                          ? ` · noch ${data.founderOffers[tier].remaining} verfügbar`
-                          : ""}
-                      </p>
+                    <p className="text-xs text-muted-foreground">bis {cfg.employeeLimit} Mitarbeitende</p>
+                    <p className="mt-2 text-sm">
+                      {currentPlan !== "free" && <span className="mr-1 text-xs text-muted-foreground">Regulär</span>}
+                      <span className="text-xl font-semibold">{offer && promo?.available ? offer.priceEur : cfg.priceEur} €</span>
+                      <span className="text-xs text-muted-foreground"> / Monat</span>
+                    </p>
+                    <div className="mb-3 text-xs text-[#5145ad]">
+                      {promo?.available ? (
+                        <>
+                          Founder-Preis statt <span className="line-through">{cfg.priceEur} €</span>
+                          {promo.remaining !== null && <span className="block">Noch {promo.remaining} verfügbar</span>}
+                        </>
+                      ) : isCurrent ? "Dein Preis steht in der Abo-Verwaltung" : "Für das ganze Team"}
+                    </div>
+                    {currentPlan === "free" && (
+                      <Button
+                        size="sm"
+                        variant={isPlus ? "default" : "outline"}
+                        disabled={pendingAction !== null}
+                        onClick={() => startCheckout(tier)}
+                        className="mt-auto w-full"
+                      >
+                        {pendingAction === `checkout-${tier}` ? "Weiterleitung…" : `${cfg.label} wählen`}
+                      </Button>
                     )}
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {cfg.employeeLimit === null
-                        ? "Unbegrenzt"
-                        : `bis ${cfg.employeeLimit} Mitarbeiter`}
-                    </p>
-                    <Button
-                      size="sm"
-                      variant={isCurrent ? "outline" : "default"}
-                      disabled={isCurrent || pendingAction === `checkout-${tier}`}
-                      onClick={() => startCheckout(tier)}
-                      className="w-full mt-2"
-                    >
-                      {pendingAction === `checkout-${tier}`
-                        ? "Weiterleitung…"
-                        : isCurrent
-                          ? "Aktuell"
-                          : `${cfg.label} wählen`}
-                    </Button>
                   </div>
                 );
               })}
-              <div className="border border-border bg-white p-3">
-                <p className="text-sm font-semibold">Enterprise</p>
-                <p className="text-xs text-muted-foreground">Auf Anfrage · unbegrenzt viele Mitarbeitende</p>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">Individuelle Funktionen, Integrationen und Automatisierungen gemeinsam besprechen.</p>
-                <a href={ENTERPRISE_CONTACT_URL} className="mt-3 inline-flex min-h-9 w-full items-center justify-center bg-slate-950 px-3 text-sm font-semibold text-white hover:bg-[#5145ad]">Enterprise anfragen</a>
+              <div className="flex flex-col gap-3 border border-border bg-white p-4 sm:col-span-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold">Enterprise</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Auf Anfrage · Unbegrenzt viele Mitarbeitende</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Individuelle Funktionen, Integrationen und Automatisierungen</p>
+                </div>
+                <a href={ENTERPRISE_CONTACT_URL} className="inline-flex min-h-9 shrink-0 items-center justify-center border border-border px-3 text-sm font-semibold hover:bg-slate-950 hover:text-white">Enterprise anfragen</a>
               </div>
             </div>
 
@@ -245,7 +222,7 @@ export function BillingCard() {
 
             {currentPlan !== "free" && (
               <Button variant="outline" onClick={openPortal} disabled={pendingAction === "portal"} className="w-full">
-                {pendingAction === "portal" ? "Lädt…" : "Abonnement verwalten / kündigen"}
+                {pendingAction === "portal" ? "Lädt…" : "Abonnement verwalten"}
               </Button>
             )}
 

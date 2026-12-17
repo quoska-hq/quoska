@@ -1,21 +1,22 @@
 import Link from "next/link";
-import { PLANS, PLAN_ORDER, FOUNDER_OFFERS } from "@/config/plans";
+import { PLANS, SELF_SERVICE_PLANS, FOUNDER_OFFERS, founderOfferForPlan } from "@/config/plans";
 import { SectionHeading } from "./page-shell";
 
 export function SmallBusinessCosts() {
   return (
     <section id="kosten" className="border-y border-slate-900/10 bg-white">
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20">
-        <SectionHeading eyebrow="Kosten für euren Betrieb" title="Was kosten 3, 5, 10 oder 20 Personen?">
-          <p>Bei Quoska zählt die Anzahl aktiver Personen. Jede Preisstufe umfasst die Kernfunktionen der Zeiterfassung; die folgenden Beträge gelten für den gesamten Betrieb pro Monat.</p>
+        <SectionHeading eyebrow="Kosten für euren Betrieb" title="Was kosten 3 bis 50 Personen?">
+          <p>Bei Quoska zählt die Anzahl aktiver Personen. Jede Preisstufe umfasst die Kernfunktionen der Zeiterfassung. Die folgenden Beträge gelten für den gesamten Betrieb pro Monat.</p>
         </SectionHeading>
         <div className="mt-8 overflow-x-auto">
           <table className="w-full max-w-3xl text-left text-sm leading-6">
             <caption className="sr-only">Monatliche Quoska-Kosten nach Teamgröße</caption>
             <thead className="border-b border-slate-900/20"><tr>{["Aktive Personen", "Tarif", "Regulär / Monat", "Founder / Monat*"].map(label => <th scope="col" className="px-3 py-4" key={label}>{label}</th>)}</tr></thead>
-            <tbody>{[3, 5, 10, 20, 50].map(count => {
-              const plan = PLAN_ORDER.find(key => PLANS[key].employeeLimit === null || PLANS[key].employeeLimit! >= count)!;
-              return <tr className="border-b border-slate-900/10" key={count}><th scope="row" className="px-3 py-4 font-medium">{count}</th><td className="px-3 py-4">{PLANS[plan].label}</td><td className="px-3 py-4">{PLANS[plan].priceEur} €</td><td className="px-3 py-4">{plan === "free" ? "0 €" : `${FOUNDER_OFFERS[plan].priceEur} €`}</td></tr>;
+            <tbody>{[3, 5, 10, 20, 25, 50].map(count => {
+              const plan = SELF_SERVICE_PLANS.find(key => PLANS[key].employeeLimit === null || PLANS[key].employeeLimit! >= count)!;
+              const offer = founderOfferForPlan(plan);
+              return <tr className="border-b border-slate-900/10" key={count}><th scope="row" className="px-3 py-4 font-medium">{count}</th><td className="px-3 py-4">{PLANS[plan].label}</td><td className="px-3 py-4">{PLANS[plan].priceEur} €</td><td className="px-3 py-4">{offer ? `${offer.priceEur} €` : "–"}</td></tr>;
             })}</tbody>
           </table>
         </div>

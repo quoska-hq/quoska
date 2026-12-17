@@ -1,4 +1,4 @@
-import { FOUNDER_OFFERS, SELF_SERVICE_PLANS, PLANS } from "@/config/plans";
+import { PUBLIC_FOUNDER_OFFERS, SELF_SERVICE_PLANS, PLANS } from "@/config/plans";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -12,7 +12,7 @@ export function GET() {
         : `bis ${plan.employeeLimit} aktive Mitarbeitende`;
     return `- ${plan.label}: ${plan.priceEur ?? 0} EUR pro Monat, ${limit}`;
   }).join("\n");
-  const founderPrices = SELF_SERVICE_PLANS.filter((key) => key !== "free").map((key) => FOUNDER_OFFERS[key])
+  const founderPrices = PUBLIC_FOUNDER_OFFERS
     .map(
       (offer) =>
         `- ${PLANS[offer.plan].label} Founder: ${offer.priceEur} EUR pro Monat statt ${offer.standardPriceEur} EUR, limitiert auf die ersten ${offer.maxOrganizations} Buchungen`,

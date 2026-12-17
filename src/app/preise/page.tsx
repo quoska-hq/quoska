@@ -8,7 +8,7 @@ import { PricingSection } from "@/components/marketing/sections/pricing";
 export const metadata: Metadata = {
   title: "Kostenlose Zeiterfassung bis 3 Personen – Preise",
   description:
-    "Quoska ist bis 3 Personen kostenlos. Team ab 9 €, Business ab 59 € im Monat. Enterprise mit unbegrenzt vielen Mitarbeitenden und individuellen Anforderungen auf Anfrage.",
+    "Quoska ist bis 3 Personen kostenlos. Team ab 9 €, Team Plus ab 29 € bis 25 Personen und Business ab 59 € pro Monat. Enterprise auf Anfrage.",
   alternates: { canonical: "/preise" },
 };
 
@@ -26,8 +26,8 @@ export default function PricesPage() {
   return (
     <MarketingPageShell
       eyebrow="Preise"
-      title="Faire Preise für frühe Teams."
-      intro="Bis 3 Personen kostenlos. Team für 9 € und Business für 59 € im Monat für die ersten 100 Buchungen je Tarif, danach 19 € und 69 €. Unbegrenzt viele Mitarbeitende und individuelle Anforderungen? Sprich mit uns über Enterprise."
+      title="Ein Preis für dein ganzes Team."
+      intro="Bis zu 3 Personen nutzen Quoska kostenlos. Team Plus kostet für bis zu 25 aktive Mitarbeitende insgesamt 39 € im Monat. Die ersten 100 Unternehmen zahlen nur 29 € im Monat, solange ihr Abo läuft."
     >
       <PricingSection />
       <FeatureRequestsSection />

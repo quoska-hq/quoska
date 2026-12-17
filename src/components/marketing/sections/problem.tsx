@@ -14,7 +14,7 @@ const POINTS = [
   {
     icon: Coins,
     title: "Pro-Kopf-Preise frusten",
-    body: "Die meisten Anbieter berechnen 3–8 € pro Mitarbeiter und Monat. Bei 20 Personen zahlst du schnell 110–160 €. Quoska Business startet zum Founder-Preis von 59 € — für die komplette Belegschaft.",
+    body: "Die meisten Anbieter berechnen 3–8 € pro Mitarbeiter und Monat. Bei 20 Personen zahlst du schnell 110–160 €. Team Plus kostet bis 25 Personen 39 € im Monat. Die ersten 100 Unternehmen zahlen 29 €.",
   },
 ] as const;
 

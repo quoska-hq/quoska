@@ -18,6 +18,7 @@
  */
 
 import Stripe from "stripe";
+import { priceIdForTier, SELF_SERVICE_PAID_PLANS } from "@/config/plans";
 import { serverEnv } from "@/config/env";
 
 let _client: Stripe | null | undefined;
@@ -45,8 +46,6 @@ export function getStripe(): Stripe | null {
 export function isBillingEnabled(): boolean {
   return (
     getStripe() !== null &&
-    (!!serverEnv.STRIPE_TEAM_PRICE_ID ||
-      !!serverEnv.STRIPE_BUSINESS_PRICE_ID ||
-      !!serverEnv.STRIPE_PRO_PRICE_ID)
+    (SELF_SERVICE_PAID_PLANS.some(priceIdForTier) || !!priceIdForTier("pro"))
   );
 }

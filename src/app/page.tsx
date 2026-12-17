@@ -16,7 +16,7 @@ import { PricingSection } from "@/components/marketing/sections/pricing";
 import { FaqSection, FAQ } from "@/components/marketing/sections/faq";
 import { FinalCtaSection } from "@/components/marketing/sections/final-cta";
 import { JsonLd } from "@/components/seo/json-ld";
-import { FOUNDER_OFFERS, SELF_SERVICE_PLANS, PLANS } from "@/config/plans";
+import { PUBLIC_FOUNDER_OFFERS, SELF_SERVICE_PLANS, PLANS } from "@/config/plans";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -70,7 +70,7 @@ const jsonLd = {
         "Vergangene Arbeitszeiten per CSV importieren, mit Vorschau",
       ],
       offers: [
-        ...SELF_SERVICE_PLANS.filter((key) => key !== "free").map((key) => FOUNDER_OFFERS[key]).map((offer) => ({
+        ...PUBLIC_FOUNDER_OFFERS.map((offer) => ({
           "@type": "Offer",
           name: `${PLANS[offer.plan].label} Founder`,
           price: String(offer.priceEur),

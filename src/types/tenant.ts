@@ -1,4 +1,4 @@
-export type Plan = "free" | "team" | "business" | "pro";
+export type Plan = "free" | "team" | "team_plus" | "business" | "pro";
 
 export type Bundesland =
   | "baden-wuerttemberg"
