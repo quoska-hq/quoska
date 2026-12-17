@@ -33,7 +33,7 @@ export function LeaveRequestList({ role }: LeaveRequestListProps) {
   const { data: requests, isLoading } = useQuery<LeaveRequest[]>({
     queryKey: ["leaveRequests"],
     queryFn: async () => {
-      const res = await fetch("/api/v1/leave-requests");
+      const res = await fetch("/api/v1/leave-requests?scope=mine");
       const json: ApiResponse<LeaveRequest[]> = await res.json();
       return json.data ?? [];
     },

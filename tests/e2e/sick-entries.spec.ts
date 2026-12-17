@@ -141,6 +141,8 @@ test.describe("Sick Day Tracking — Epic 10", () => {
       page.getByRole("heading", { name: /krankmeldung erfassen/i }),
     ).toBeVisible({ timeout: 5_000 });
 
+    await expect(page.getByRole("dialog").getByText(/Peter Patient/)).toBeVisible();
+
     // Should have date picker buttons (Von / Bis)
     await expect(page.getByRole("button", { name: /von/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /bis/i })).toBeVisible();
@@ -246,6 +248,7 @@ test.describe("Sick Day Tracking — Epic 10", () => {
     await loginAsManager(page);
     await page.goto("/app/sick");
 
+    await expect(page.getByRole("tabpanel").getByText("Peter Patient")).toBeVisible();
     // Should see the employee's sick entry
     await expect(page.getByText(/14\.09\.2026/)).toBeVisible({ timeout: 5_000 });
   });
@@ -328,6 +331,7 @@ test.describe("Sick Day Tracking — Epic 10", () => {
     const dialog = page.getByRole("dialog", {
       name: /krankmeldung bearbeiten/i,
     });
+    await expect(dialog.getByText(/Peter Patient/)).toBeVisible();
     await expect(dialog.getByText(fmtDate(today)).first()).toBeVisible();
 
     // Fill end date = today (single-day sick entry) via DatePicker

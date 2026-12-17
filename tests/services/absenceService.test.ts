@@ -158,6 +158,18 @@ describe("isAbsentOnDate", () => {
 });
 
 describe("getAbsencesForPeriod", () => {
+  test("clips both absence types to the requested calendar month", async () => {
+    const { getAbsencesForPeriod } = await import("@/services/absenceService");
+    const range = { start_date: "2026-03-01", end_date: "2026-05-10", employee_id: "e-1" };
+    const supabase = createMockSupabase({
+      leave_requests: createTableMock({ selectResolver: async () => ({ data: [range] }) }),
+      sick_entries: createTableMock({ selectResolver: async () => ({ data: [{ ...range, employee_id: "e-2" }] }) }),
+    });
+    const result = await getAbsencesForPeriod(supabase, "t-1", "2026-04-01", "2026-04-30");
+    expect(result).toHaveLength(60);
+    expect(result.every(entry => entry.date.startsWith("2026-04-"))).toBe(true);
+  });
+
   test("combines approved leaves and sick entries", async () => {
     const { getAbsencesForPeriod } = await import("@/services/absenceService");
 

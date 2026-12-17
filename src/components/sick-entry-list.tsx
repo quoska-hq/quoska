@@ -17,6 +17,7 @@ import { Upload, Pencil } from "lucide-react";
 interface SickEntry {
   id: string;
   employee_id: string;
+  employeeName?: string;
   start_date: string;
   end_date: string | null;
   work_days_count: number | null;
@@ -28,11 +29,12 @@ interface SickEntry {
 export function SickEntryList() {
   const queryClient = useQueryClient();
 
-  const { data: entries, isLoading } = useQuery<SickEntry[]>({
+  const { data: entries, isLoading, isError } = useQuery<SickEntry[]>({
     queryKey: ["sickEntries"],
     queryFn: async () => {
       const res = await fetch("/api/v1/sick-entries");
       const json: ApiResponse<SickEntry[]> = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Krankmeldungen konnten nicht geladen werden.");
       return json.data ?? [];
     },
   });
@@ -56,6 +58,8 @@ export function SickEntryList() {
   });
 
   if (isLoading) return <Skeleton className="h-48 rounded-sm" />;
+
+  if (isError) return <p role="alert">Krankmeldungen konnten nicht geladen werden. Bitte lade die Seite erneut.</p>;
 
   if (!entries || entries.length === 0) {
     return (
@@ -118,11 +122,12 @@ function SickEntryCard({
 
   return (
     <>
-      <Card>
-        <CardContent className="py-3 px-4">
-          <div className="flex items-center justify-between gap-3">
+      <Card className="py-0">
+        <CardContent className="py-4 px-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
+              <p className="mb-1 font-semibold [overflow-wrap:anywhere]">{entry.employeeName || "Name nicht verfügbar"}</p>
+              <div className="flex flex-wrap items-center gap-2 mb-0.5">
                 <span className="text-sm font-medium">Krankmeldung</span>
                 {isOngoing && (
                   <Badge variant="outline" className="text-[10px] px-1.5 py-0">
@@ -133,7 +138,7 @@ function SickEntryCard({
               <p className="text-sm text-muted-foreground">
                 {fmtDate(entry.start_date)}
                 {entry.end_date
-                  ? ` – ${fmtDate(entry.end_date)}`
+                  ? entry.end_date === entry.start_date ? "" : ` – ${fmtDate(entry.end_date)}`
                   : " – heute"}
                 {entry.work_days_count !== null &&
                   ` · ${entry.work_days_count} Arbeitstage`}
@@ -145,7 +150,7 @@ function SickEntryCard({
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
               {hasAu ? (
                 <Badge
                   variant="default"
@@ -166,7 +171,7 @@ function SickEntryCard({
                     size="sm"
                     className="size-8 px-2"
                     onClick={() => fileRef.current?.click()}
-                    disabled={isUploading}
+                    disabled={isUploading || !entry.employeeName}
                     title="AU hochladen"
                   >
                     <Upload className="size-4" />
@@ -188,6 +193,7 @@ function SickEntryCard({
                 variant="ghost"
                 size="sm"
                 className="size-8 px-2"
+                disabled={!entry.employeeName}
                 onClick={() => setEditOpen(true)}
                 title="Bearbeiten"
               >

@@ -3,6 +3,7 @@
  * GET /api/v1/leave-requests — List leave requests (role-filtered).
  */
 
+import { getEmployeeNames } from "@/repos/employeeRepo";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
@@ -78,7 +79,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") ?? undefined;
 
-    const result = await listLeaveRequests(supabase, tenantId, employeeId, role, status ? { status } : undefined);
+    const mine = searchParams.get("scope") === "mine";
+    const result = await listLeaveRequests(supabase, tenantId, employeeId, role, { status, mine });
+    if (result.data && !mine && (role === "admin" || role === "manager")) {
+      const names = await getEmployeeNames(supabase, tenantId, result.data.map(row => row.employee_id));
+      return NextResponse.json({
+        data: result.data.map(row => ({ ...row, employeeName: names.get(row.employee_id) })),
+        error: null,
+      });
+    }
     return NextResponse.json<ApiResponse<LeaveRequest[]>>(
       { data: result.data, error: null },
       { status: 200 },

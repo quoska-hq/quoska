@@ -23,16 +23,16 @@ interface EntgeltfortzahlungEntry {
 }
 
 export default function SickPage() {
-  const { data: authInfo } = useQuery<{ role: string }>({
-    queryKey: ["auth-info"],
+  const { data: authInfo } = useQuery({
+    queryKey: ["sick-entry-profile"],
     queryFn: async () => {
       const res = await fetch("/api/v1/employees/me");
-      if (!res.ok) return { role: "employee" };
-      const json: ApiResponse<{ role: string }> = await res.json();
-      return { role: json.data?.role ?? "employee" };
+      const json: ApiResponse<{ role: string; first_name: string; last_name: string }> = await res.json();
+      if (!res.ok || !json.data) throw new Error("Profil konnte nicht geladen werden.");
+      return json.data;
     },
   });
-
+  const name = [authInfo?.first_name, authInfo?.last_name].filter(Boolean).join(" ");
   const role = authInfo?.role ?? "employee";
   const isManager = role === "admin" || role === "manager";
 
@@ -51,7 +51,7 @@ export default function SickPage() {
 
         <TabsContent value="entries" className="space-y-4">
           <div className="flex justify-end">
-            <SickEntryForm />
+            <SickEntryForm employeeName={name} />
           </div>
 
           {isManager && <EntgeltfortzahlungWarnings />}

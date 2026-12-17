@@ -32,7 +32,9 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const linkError = searchParams.get("error") === "auth"
+  const linkError = searchParams.get("error") === "invite"
+    ? "Diese Einladung ist ungültig oder abgelaufen. Verwende den neuesten Link oder bitte deinen Team-Admin, die Einladung unter „Mitarbeiter“ erneut zu senden."
+    : searchParams.get("error") === "auth"
     ? "Der Link ist ungültig oder abgelaufen. Bitte fordere eine neue E-Mail an."
     : null;
 

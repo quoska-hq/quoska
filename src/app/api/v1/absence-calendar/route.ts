@@ -5,6 +5,7 @@
  * Returns combined approved leaves + sick entries for calendar view.
  */
 
+import { getEmployeeNames } from "@/repos/employeeRepo";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
@@ -47,8 +48,9 @@ export async function GET(request: Request) {
       supabase, tenantId, startDate, endDate,
     );
 
+    const names = await getEmployeeNames(supabase, tenantId, absences.map(row => row.employeeId));
     return NextResponse.json<ApiResponse<AbsenceEntry[]>>(
-      { data: absences, error: null },
+      { data: absences.map(row => ({ ...row, employeeName: names.get(row.employeeId) })), error: null },
       { status: 200 },
     );
   } catch (error) {

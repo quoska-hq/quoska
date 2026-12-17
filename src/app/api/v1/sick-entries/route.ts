@@ -3,6 +3,7 @@
  * GET /api/v1/sick-entries — List sick entries (role-filtered).
  */
 
+import { getEmployeeNames } from "@/repos/employeeRepo";
 import { NextResponse } from "next/server";
 import { createClient } from "@/config/supabase/server";
 import { getEmployeeFromAuth } from "@/services/timeEntryService";
@@ -84,10 +85,12 @@ export async function GET() {
     const { tenantId, employeeId, role } = authResult.data;
 
     const result = await listSickEntries(supabase, tenantId, employeeId, role);
-    return NextResponse.json<ApiResponse<SickEntry[]>>(
-      { data: result.data, error: null },
-      { status: 200 },
-    );
+    if (!result.data) return NextResponse.json(result, { status: 500 });
+    const names = await getEmployeeNames(supabase, tenantId, result.data.map(entry => entry.employee_id));
+    return NextResponse.json({
+      data: result.data.map(entry => ({ ...entry, employeeName: names.get(entry.employee_id) })),
+      error: null,
+    });
   } catch (error) {
     console.error("Sick entry list error:", error);
     return NextResponse.json<ApiResponse<SickEntry[]>>(

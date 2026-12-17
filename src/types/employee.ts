@@ -9,6 +9,7 @@ export interface EmployeeListResponse {
   deactivated: Employee[];
   /** null means Auth could not verify the current invitation status. */
   invitationStatus: Record<string, boolean | null>;
+  invitationSentAt?: Record<string, string>;
   planStatus: {
     plan: string | null;
     activeCount: number;

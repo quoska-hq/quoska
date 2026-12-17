@@ -22,6 +22,7 @@ import { DatePicker } from "@/components/date-picker";
 
 interface SickEntry {
   id: string;
+  employeeName?: string;
   start_date: string;
   end_date: string | null;
   notes: string | null;
@@ -92,6 +93,7 @@ export function SickEntryEditDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Krankmeldung bearbeiten</DialogTitle>
+          <p className="font-semibold [overflow-wrap:anywhere]">{entry.employeeName}</p>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

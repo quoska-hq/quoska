@@ -32,7 +32,7 @@ async function confirmAuthEmail(formData: FormData) {
   });
 
   if (error) {
-    redirect("/login?error=auth");
+    redirect(type === "invite" ? "/login?error=invite" : "/login?error=auth");
   }
 
   redirect(next);

@@ -91,6 +91,15 @@ test.describe("Absence calendar indicators", () => {
     const gridcell = page.getByRole("gridcell", { name: new RegExp(`.*10\\.`) }).first();
     await expect(gridcell).toBeVisible({ timeout: 5_000 });
 
+    const button = gridcell.getByRole("button", { name: /Clara Kalender/ });
+    await expect(button).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const calendar = page.locator('[data-slot="calendar"]');
+    expect(await calendar.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await button.click();
+    await expect(page.getByRole("dialog").getByText("Clara Kalender")).toBeVisible();
+    await page.keyboard.press("Escape");
+
     // Should contain an emerald indicator bar (absolute positioned span with bg-emerald-400)
     const indicator = gridcell.locator("span.bg-emerald-400");
     await expect(indicator).toBeVisible({ timeout: 5_000 });

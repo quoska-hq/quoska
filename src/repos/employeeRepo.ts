@@ -117,3 +117,22 @@ export async function getTenantPlan(
 
   return (data?.plan as Plan) ?? null;
 }
+
+/** Only resolve people whose records were already visible through RLS. */
+export async function getEmployeeNames(
+  supabase: SupabaseClient, tenantId: string, ids: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  const names = new Map<string, string>();
+  // Bound PostgREST URL length even when a whole department is away.
+  for (let offset = 0; offset < unique.length; offset += 100) {
+    const { data, error } = await supabase.from("employees")
+      .select("id,first_name,last_name").eq("tenant_id", tenantId)
+      .in("id", unique.slice(offset, offset + 100));
+    if (error) throw error;
+    for (const person of data ?? []) {
+      names.set(person.id, `${person.first_name} ${person.last_name}`.trim());
+    }
+  }
+  return names;
+}

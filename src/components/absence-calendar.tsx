@@ -8,25 +8,15 @@ import {
 } from "@tanstack/react-query";
 import { de } from "date-fns/locale/de";
 import { addMonths, format, startOfMonth, endOfMonth } from "date-fns";
-import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, List, CalendarDays } from "lucide-react";
+import { AbsenceDayDialog, AbsenceMonthList, displayName } from "@/components/absence-names";
+import { AbsenceDayCell } from "@/components/absence-day-cell";
+import type { CalendarAbsence as AbsenceEntry } from "@/types/absence";
 import type { ApiResponse } from "@/types/api";
-import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-
-interface AbsenceEntry {
-  date: string;
-  employee_id: string;
-  employee_name?: string;
-  type: "vacation" | "sick";
-}
-
-interface DateAbsenceInfo {
-  vacation: boolean;
-  sick: boolean;
-}
 
 function getAbsenceCalendarQuery(month: Date) {
   const monthStart = format(startOfMonth(month), "yyyy-MM-dd");
@@ -48,11 +38,13 @@ function getAbsenceCalendarQuery(month: Date) {
 export function AbsenceCalendar() {
   // eslint-disable-next-line @quoska/legal/no-client-timestamps -- display-only date for calendar
   const [month, setMonth] = useState<Date>(new Date());
+  const [list, setList] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const monthLabel = format(month, "MMMM yyyy", { locale: de });
 
-  const { data: absences, isLoading, isFetching } = useQuery({
+  const { data: absences, isLoading, isFetching, isError } = useQuery({
     ...getAbsenceCalendarQuery(month),
     placeholderData: keepPreviousData,
   });
@@ -65,27 +57,21 @@ export function AbsenceCalendar() {
     }
   }, [month, queryClient]);
 
-  // Group absences by date
-  const byDate = new Map<string, DateAbsenceInfo>();
-  for (const a of absences ?? []) {
-    const existing = byDate.get(a.date) ?? { vacation: false, sick: false };
-    if (a.type === "vacation") existing.vacation = true;
-    if (a.type === "sick") existing.sick = true;
-    byDate.set(a.date, existing);
+  const monthKey = format(month, "yyyy-MM");
+  const byDate = new Map<string, AbsenceEntry[]>();
+  for (const entry of absences ?? []) {
+    if (entry.date.slice(0, 7) !== monthKey) continue;
+    const rows = byDate.get(entry.date) ?? [];
+    rows.push(entry);
+    byDate.set(entry.date, rows);
   }
-
-  // Dates with absences for the calendar modifiers
-  const vacationDates = (absences ?? [])
-    .filter((a) => a.type === "vacation")
-    // eslint-disable-next-line @quoska/legal/no-client-timestamps -- display-only date for calendar widget
-    .map((a) => new Date(a.date + "T12:00:00"));
-  const sickDates = (absences ?? [])
-    .filter((a) => a.type === "sick")
-    // eslint-disable-next-line @quoska/legal/no-client-timestamps -- display-only date for calendar widget
-    .map((a) => new Date(a.date + "T12:00:00"));
+  for (const rows of byDate.values()) {
+    rows.sort((a, b) => displayName(a).localeCompare(displayName(b), "de"));
+  }
+  const details = selected ? byDate.get(selected) : undefined;
 
   return (
-    <Card className="overflow-hidden border-slate-900/15 bg-white shadow-none">
+    <Card className="py-0 overflow-hidden border-slate-900/15 bg-white shadow-none">
       <CardContent className="p-0">
         {isLoading ? (
           <div className="space-y-4 p-4 sm:p-6">
@@ -106,12 +92,12 @@ export function AbsenceCalendar() {
                   Teamkalender
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                  Genehmigte Abwesenheiten im Monatsüberblick
+                  {list ? "Alle Abwesenheiten des Monats nach Datum." : "Wähle einen Tag für die vollständigen Namen."}
                 </p>
               </div>
 
               <div
-                className="flex items-center gap-4 text-xs font-medium text-slate-600"
+                className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600 sm:shrink-0"
                 aria-label="Legende"
               >
                 <div className="flex items-center gap-1.5">
@@ -122,6 +108,10 @@ export function AbsenceCalendar() {
                   <span className="size-2 rounded-[2px] bg-rose-400" />
                   <span>Krank</span>
                 </div>
+                <Button type="button" className="ml-auto" size="sm" variant="outline"
+                  onClick={() => setList(current => !current)}>
+                  {list ? <><CalendarDays /> Monatsraster</> : <><List /> Alle Namen</>}
+                </Button>
               </div>
             </div>
 
@@ -166,134 +156,60 @@ export function AbsenceCalendar() {
                 </Button>
               </div>
 
-              <Calendar
-                aria-label="Abwesenheitskalender"
-                locale={de}
-                month={month}
-                onMonthChange={setMonth}
-                fixedWeeks
-                hideNavigation
-                modifiers={{
-                  vacation: vacationDates,
-                  sick: sickDates,
-                }}
-                modifiersClassNames={{
-                  vacation: "",
-                  sick: "",
-                }}
-                className="w-full border-0 p-0 [--cell-radius:0]"
-                classNames={{
-                  root: "w-full",
-                  months: "gap-0",
-                  month: "gap-0",
-                  month_caption: "hidden",
-                  month_grid: "w-full border-collapse",
-                  weekdays:
-                    "flex w-full border-y border-slate-900/10 bg-white",
-                  weekday:
-                    "flex-1 px-2 py-2.5 text-left text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-slate-400 select-none sm:px-3 sm:text-[0.68rem]",
-                  week: "flex w-full border-b border-slate-900/10 last:border-b-0",
-                  day: "group/day relative h-13 w-full p-0 text-left select-none sm:h-16 lg:h-[4.25rem]",
-                  today: "bg-transparent text-inherit",
-                }}
-                components={{
-                  // Override Day (the <td> cell) instead of DayButton, because
-                  // DayButton only renders in interactive mode (mode/onDayClick set).
-                  Day: ({
-                    day,
-                    modifiers,
-                    className: dayClassName,
-                    ...tdProps
-                  }) => (
-                    <AbsenceDayCell
-                      day={day}
-                      modifiers={modifiers}
-                      dateInfo={byDate.get(
-                        format(day.date, "yyyy-MM-dd"),
-                      )}
-                      className={dayClassName}
-                      cellProps={tdProps}
-                    />
-                  ),
-                }}
-              />
+              {isError && <p role="alert" className="p-3 text-red-700">Kalender konnte nicht geladen werden.</p>}
+              {list ? (
+                <AbsenceMonthList byDate={byDate} />
+              ) : (
+                <Calendar
+                  aria-label="Abwesenheitskalender"
+                  locale={de}
+                  month={month}
+                  onMonthChange={setMonth}
+                  fixedWeeks
+                  hideNavigation
+                  className="w-full border-0 p-0 [--cell-radius:0]"
+                  classNames={{
+                    root: "w-full",
+                    months: "gap-0",
+                    month: "gap-0",
+                    month_caption: "hidden",
+                    month_grid: "w-full table-fixed border-collapse",
+                    weekdays:
+                      "flex w-full border-y border-slate-900/10 bg-white",
+                    weekday:
+                      "min-w-0 flex-1 px-1.5 py-2.5 text-left text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-slate-400 select-none sm:px-3 sm:text-[0.68rem]",
+                    week: "flex w-full border-b border-slate-900/10 last:border-b-0",
+                    day: "group/day relative aspect-auto min-w-0 flex-1 h-[4.5rem] p-0 text-left select-none sm:h-[5.25rem]",
+                    today: "bg-transparent text-inherit",
+                  }}
+                  components={{
+                    // Override Day (the <td> cell) instead of DayButton, because
+                    // DayButton only renders in interactive mode (mode/onDayClick set).
+                    Day: ({
+                      day,
+                      modifiers,
+                      className: dayClassName,
+                      ...tdProps
+                    }) => (
+                      <AbsenceDayCell
+                        day={day}
+                        modifiers={modifiers}
+                        entries={byDate.get(format(day.date, "yyyy-MM-dd")) ?? []}
+                        onSelect={setSelected}
+                        className={dayClassName}
+                        cellProps={tdProps}
+                      />
+                    ),
+                  }}
+                />
+              )}
             </div>
           </div>
         )}
       </CardContent>
-    </Card>
-  );
-}
-
-/**
- * Custom Day cell that renders absence indicator bars.
- * Overrides the react-day-picker Day component (renders <td>).
- */
-interface AbsenceDayCellProps {
-  day: { date: Date };
-  modifiers: Record<string, boolean>;
-  dateInfo?: DateAbsenceInfo;
-  className?: string;
-  cellProps: React.HTMLAttributes<HTMLDivElement>;
-}
-
-function AbsenceDayCell({
-  day,
-  modifiers,
-  dateInfo,
-  className: dayClassName,
-  cellProps,
-}: AbsenceDayCellProps) {
-  const isToday = Boolean(modifiers.today);
-  const isOutside = Boolean(modifiers.outside);
-  const isWeekend = day.date.getDay() === 0 || day.date.getDay() === 6;
-  const hasAbsence = dateInfo && (dateInfo.vacation || dateInfo.sick);
-  const both = dateInfo?.vacation && dateInfo?.sick;
-
-  return (
-    <td
-      {...cellProps}
-      className={cn(
-        dayClassName,
-        "border-r border-slate-900/10 last:border-r-0",
-        isOutside && "opacity-35",
+      {selected && details && (
+        <AbsenceDayDialog date={selected} entries={details} close={() => setSelected(null)} />
       )}
-    >
-      <div
-        className={cn(
-          "relative flex h-full w-full items-start justify-start p-2 transition-colors sm:p-2.5",
-          isWeekend && !isOutside && "bg-slate-50/55",
-          !isOutside && "hover:bg-slate-100/70",
-          hasAbsence && !isOutside && "bg-slate-50",
-          isToday && !isOutside &&
-            "bg-[#f5f3ff] shadow-[inset_0_2px_0_#6658d3]",
-        )}
-      >
-        <span
-          className={cn(
-            "text-xs font-medium leading-none tabular-nums text-slate-700 sm:text-sm",
-            isToday && "font-bold text-[#5548ba]",
-          )}
-        >
-          {day.date.getDate()}
-        </span>
-        {isToday && !isOutside && (
-          <span className="absolute right-2 top-2 hidden text-[0.55rem] font-semibold uppercase tracking-[0.12em] text-[#6658d3] sm:block">
-            Heute
-          </span>
-        )}
-        {hasAbsence && !isOutside && (
-          <span
-            className={`absolute inset-x-2 bottom-1.5 h-[3px] rounded-full sm:inset-x-2.5 sm:bottom-2 ${
-              both
-                ? "bg-gradient-to-r from-emerald-400 to-rose-400"
-                : dateInfo.vacation
-                  ? "bg-emerald-400"
-                  : "bg-rose-400"
-            }`}
-          />
-        )}
-      </div>
-    </td>
+    </Card>
   );
 }

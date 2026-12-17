@@ -22,10 +22,11 @@ import type { ApiResponse } from "@/types/api";
 
 interface SickEntryFormProps {
   employeeId?: string;
+  employeeName?: string;
   onSuccess?: () => void;
 }
 
-export function SickEntryForm({ employeeId, onSuccess }: SickEntryFormProps) {
+export function SickEntryForm({ employeeId, employeeName, onSuccess }: SickEntryFormProps) {
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -96,6 +97,7 @@ export function SickEntryForm({ employeeId, onSuccess }: SickEntryFormProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Krankmeldung erfassen</DialogTitle>
+          {employeeName && <p className="font-semibold [overflow-wrap:anywhere]">{employeeName}</p>}
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">

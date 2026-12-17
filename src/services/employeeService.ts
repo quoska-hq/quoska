@@ -262,13 +262,14 @@ export async function listEmployees(
   adminClient: SupabaseClient,
   tenantId: string,
 ): Promise<
-  ApiResponse<Pick<EmployeeListResponse, "active" | "deactivated" | "invitationStatus">>
+  ApiResponse<Pick<EmployeeListResponse, "active" | "deactivated" | "invitationStatus" | "invitationSentAt">>
 > {
   const [active, deactivated] = await Promise.all([
     getEmployeesByTenant(adminClient, tenantId),
     getDeactivatedEmployees(adminClient, tenantId),
   ]);
 
+  const invitationSentAt: Record<string, string> = {};
   const invitationStatus: EmployeeListResponse["invitationStatus"] = {};
   // The local invitation token is retained after acceptance. Auth confirmation
   // is authoritative, including for invitations accepted before this change.
@@ -284,6 +285,9 @@ export async function listEmployees(
         invitationStatus[employee.id] = error || !data.user
           ? null
           : Boolean(data.user.invited_at && !data.user.email_confirmed_at);
+        if (invitationStatus[employee.id] && data.user?.confirmation_sent_at) {
+          invitationSentAt[employee.id] = data.user.confirmation_sent_at;
+        }
       } catch {
         // Keep the list usable without claiming an unverified invite is pending.
         invitationStatus[employee.id] = null;
@@ -291,7 +295,7 @@ export async function listEmployees(
     }));
   }
 
-  return success({ active, deactivated, invitationStatus });
+  return success({ active, deactivated, invitationStatus, invitationSentAt });
 }
 
 /**

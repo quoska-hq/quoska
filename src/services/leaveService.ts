@@ -234,9 +234,9 @@ export async function listLeaveRequests(
   tenantId: string,
   employeeId: string,
   role: string,
-  options?: { status?: string },
+  options?: { status?: string; mine?: boolean },
 ): Promise<ApiResponse<LeaveRequest[]>> {
-  if (role === "admin" || role === "manager") {
+  if (!options?.mine && (role === "admin" || role === "manager")) {
     return success(await getLeaveRequestsByTenant(supabase, tenantId, options));
   }
   return success(await getLeaveRequestsByEmployee(supabase, tenantId, employeeId, options));

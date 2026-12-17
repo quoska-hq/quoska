@@ -126,7 +126,7 @@ export function getLocalToday(): string {
 }
 
 /** Format an ISO timestamp as DD.MM.YYYY, HH:mm in the German app timezone. */
-export function formatDateTimeDE(iso: string): string {
+export function formatDateTimeDE(iso: string | number): string {
   return new Intl.DateTimeFormat("de-DE", {
     timeZone: "Europe/Berlin",
     day: "2-digit",
@@ -135,7 +135,7 @@ export function formatDateTimeDE(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(Date.parse(iso));
+  }).format(typeof iso === "number" ? iso : Date.parse(iso));
 }
 
 /** Validate a German 24-hour clock value (HH:mm). */

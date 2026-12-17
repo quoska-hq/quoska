@@ -41,7 +41,7 @@ export default function VacationPage() {
       </div>
 
       <Tabs defaultValue="requests">
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs">
           <TabsTrigger value="requests">Meine Anträge</TabsTrigger>
           {isManager && <TabsTrigger value="review">Offene Anträge</TabsTrigger>}
           <TabsTrigger value="calendar">Kalender</TabsTrigger>

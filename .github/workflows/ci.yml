@@ -191,6 +191,7 @@ jobs:
           docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/clock-project-switch.sql
           docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/desktop-contacts.sql
           docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/onboarding-outcomes.sql
+          docker exec -i "$TEST_DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/integration/reactivate-employee.sql
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

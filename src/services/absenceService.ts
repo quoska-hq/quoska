@@ -20,13 +20,8 @@ import { getHolidaysInRange } from "@/repos/holidayRepo";
 // Types
 // ---------------------------------------------------------------------------
 
-export type AbsenceType = "vacation" | "sick";
-
-export interface AbsenceEntry {
-  date: string;
-  employeeId: string;
-  type: AbsenceType;
-}
+export type AbsenceEntry = import("@/types/absence").CalendarAbsence;
+export type AbsenceType = AbsenceEntry["type"];
 
 export interface AbsenceCheckResult {
   isAbsent: boolean;
@@ -111,9 +106,14 @@ export async function getAbsencesForPeriod(
     holidayDates = new Set(holidays.map((h) => h.date));
   }
 
+  // Only materialise requested days, including for long, ongoing absences.
+  const dates = (from: string, to: string) => expandDateRange(
+    from < startDate ? startDate : from, to > endDate ? endDate : to, holidayDates,
+  );
+
   // Expand leaves into individual days
   for (const leave of leaves) {
-    expandDateRange(leave.start_date, leave.end_date, holidayDates).forEach((date) => {
+    dates(leave.start_date, leave.end_date).forEach((date) => {
       absences.push({ date, employeeId: leave.employee_id, type: "vacation" });
     });
   }
@@ -123,7 +123,7 @@ export async function getAbsencesForPeriod(
   const today = getTodayDate();
   for (const sick of sickEntries) {
     const effectiveEnd = sick.end_date ?? (today < endDate ? today : endDate);
-    expandDateRange(sick.start_date, effectiveEnd, holidayDates).forEach((date) => {
+    dates(sick.start_date, effectiveEnd).forEach((date) => {
       absences.push({ date, employeeId: sick.employee_id, type: "sick" });
     });
   }

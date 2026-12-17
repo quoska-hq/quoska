@@ -22,6 +22,8 @@ jwt_expiry = 3600
 enable_signup = true
 
 [auth.email]
+# Shared expiry for all Auth email links, including invitations and password resets.
+otp_expiry = 86400
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false

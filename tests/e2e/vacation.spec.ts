@@ -222,9 +222,12 @@ test.describe("Vacation Management — Epic 9", () => {
     await loginAsManager(page);
     await page.goto("/app/vacation");
 
+    // The manager's personal tab must not list another employee's request.
+    await expect(page.getByText("Keine Urlaubsanträge vorhanden.")).toBeVisible();
     // Switch to "Offene Anträge" tab
     await page.getByRole("tab", { name: /offene anträge/i }).click();
 
+    await expect(page.getByRole("tabpanel").getByText("Thomas Tester")).toBeVisible();
     // Should see the pending request
     await expect(page.getByText(/02\.11\.2026/)).toBeVisible({ timeout: 5_000 });
     await expect(page.getByText(/5 tage/i)).toBeVisible();

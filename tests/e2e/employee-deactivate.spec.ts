@@ -59,9 +59,9 @@ test.describe("Employee Deactivation — Story 3.2", () => {
     return { tenantId, userId };
   }
 
-  test("can deactivate an employee", async ({ page }) => {
+  test("deactivate, restore the same account and log in again", async ({ page }) => {
     const deactEmail = testEmail("deact-emp");
-    await createTestEmployee(deactEmail);
+    const { userId } = await createTestEmployee(deactEmail);
 
     await goToEmployees(page);
 
@@ -75,6 +75,24 @@ test.describe("Employee Deactivation — Story 3.2", () => {
     // Employee should disappear from active list
     await expect(row).not.toBeVisible({ timeout: 5_000 });
 
+    await page.getByText(/deaktivierte mitarbeiter/i).click();
+    await row.getByRole("button", { name: "Reaktivieren" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reaktivieren" }).click();
+    await expect(row.getByText("Profil reaktiviert.")).toBeVisible();
+    await expect(row.getByRole("button", { name: /erneut senden/i })).toHaveCount(0);
+    const { data: restored } = await adminClient.from("employees")
+      .select("id,deleted_at").eq("user_id", userId).single();
+    expect(restored?.deleted_at).toBeNull();
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByLabel("E-Mail").fill(deactEmail);
+    await page.getByLabel("Passwort").fill(TEST_PASSWORD);
+    await page.getByRole("button", { name: /anmelden/i }).click();
+    await expect(page).toHaveURL(/\/app\/dashboard/);
+    const forbidden = await page.request.post(`/api/v1/employees/${restored!.id}/access`, {
+      data: { action: "resend" },
+    });
+    expect(forbidden.status()).toBe(403);
     await cleanupTestUser(deactEmail);
   });
 
