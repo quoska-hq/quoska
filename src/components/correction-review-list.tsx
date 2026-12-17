@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ReviewCard, ReviewTargetMissing } from "@/components/review-card";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Format ISO date to DD.MM.YYYY for display. */
@@ -24,17 +25,19 @@ function formatDate(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
-export function CorrectionReviewList() {
+export function CorrectionReviewList({ requestId }: { requestId?: string }) {
   const queryClient = useQueryClient();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(requestId ?? null);
   const [rejectNote, setRejectNote] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: requests, isLoading } = useQuery({
+  const { data: requests, isLoading, isError, isFetchedAfterMount } = useQuery({
     queryKey: ["corrections", "pending"],
+    refetchOnMount: requestId ? "always" : true,
     queryFn: async () => {
       const res = await fetch("/api/v1/corrections");
       const json: ApiResponse<CorrectionRequestWithEntry[]> = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Anfragen konnten nicht geladen werden.");
       return json.data ?? [];
     },
   });
@@ -59,6 +62,7 @@ export function CorrectionReviewList() {
       return json;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["corrections"] });
       queryClient.invalidateQueries({ queryKey: ["adminCockpit"] });
       queryClient.invalidateQueries({ queryKey: ["myTimes"] });
@@ -74,14 +78,18 @@ export function CorrectionReviewList() {
     },
   });
 
-  if (isLoading) {
+  if (isLoading || (requestId && !isFetchedAfterMount)) {
     return (
       <div className="space-y-3">
         <Card><CardContent><div className="h-16" /></CardContent></Card></div>
     );
   }
 
+  if (isError) return <p role="alert">Anfragen konnten nicht geladen werden. Bitte lade die Seite erneut.</p>;
+
+  const missing = requestId && !requests?.some(item => item.id === requestId);
   if (!requests || requests.length === 0) {
+    if (missing) return <ReviewTargetMissing />;
     return (
       <p className="text-sm text-muted-foreground text-center py-8">
         Keine offenen Korrekturanfragen.
@@ -91,6 +99,7 @@ export function CorrectionReviewList() {
 
   return (
     <div className="space-y-3">
+      {missing && <ReviewTargetMissing />}
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription>{actionError}</AlertDescription>
@@ -98,10 +107,10 @@ export function CorrectionReviewList() {
       )}
 
       {requests.map((req) => (
-        <Card key={req.id}>
+        <ReviewCard key={req.id} selected={req.id === requestId && req.id === expandedId}>
           <CardContent>
             <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                 <p className="text-sm font-medium">
                   {req.request_type === "missing_entry" ? "Zeitnachtrag vom " : "Eintrag vom "}
                   {formatDate(correctionEntryDate(req))}
@@ -171,7 +180,7 @@ export function CorrectionReviewList() {
                     variant="link"
                     size="sm"
                     className="px-0"
-                    onClick={() => setExpandedId(req.id)}
+                    onClick={() => { setExpandedId(req.id); setRejectNote(""); }}
                   >
                     Prüfen →
                   </Button>
@@ -183,7 +192,7 @@ export function CorrectionReviewList() {
               </Badge>
             </div>
           </CardContent>
-        </Card>
+        </ReviewCard>
       ))}
     </div>
   );

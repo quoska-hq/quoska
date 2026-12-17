@@ -55,6 +55,7 @@ export async function GET(request: Request) {
     }
 
     const result = await listNotifications(supabase, tenantId, employeeId, {
+      canReview: authResult.data.role === "admin" || authResult.data.role === "manager",
       limit: parsed.data.limit,
       unreadOnly: parsed.data.unread_only,
     });

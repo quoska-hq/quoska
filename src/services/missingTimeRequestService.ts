@@ -57,7 +57,7 @@ export async function submitMissingTimeRequest(
     try {
       await notifyManagers(admin, tenantId, "correction_request", "Neue Nachtragsanfrage",
         `${correctionChangeSummary({ proposed_change: proposal })} · Grund: ${input.reason.trim()}`,
-        getNowIso(), admin);
+        getNowIso(), admin, request.id);
     } catch { /* The request remains available even if notification delivery fails. */ }
   }
   return success(request);
@@ -83,7 +83,7 @@ export async function reviewMissingTimeRequest(
       action === "approve" ? "Zeitnachtrag genehmigt" : "Zeitnachtrag abgelehnt",
       action === "approve" ? "Dein Zeitnachtrag wurde genehmigt und gebucht."
         : `Dein Zeitnachtrag wurde abgelehnt.${reviewNote ? ` Grund: ${reviewNote}` : ""}`,
-      getNowIso(), admin);
+      getNowIso(), admin, request.id);
   } catch { /* Review and audit are already committed atomically. */ }
   return success(request);
 }

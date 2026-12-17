@@ -115,6 +115,7 @@ export interface PublicHoliday {
 }
 
 export interface Notification {
+  target_id?: string | null;
   id: string;
   tenant_id: string;
   employee_id: string;

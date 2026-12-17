@@ -7,7 +7,9 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Notification, Employee } from "@/types/database";
+import type { Notification, Employee, TimeEntry } from "@/types/database";
+
+type ActiveEntry = Pick<TimeEntry, "id" | "employee_id" | "clock_in" | "break_minutes"> & Pick<Employee, "first_name" | "last_name">;
 
 /**
  * Create a notification record.
@@ -21,6 +23,7 @@ export async function createNotification(
     type: string;
     title: string;
     message: string;
+    target_id?: string;
   },
 ): Promise<Notification | null> {
   const { data: inserted, error } = await supabase
@@ -45,7 +48,7 @@ export async function getNotificationsForEmployee(
   supabase: SupabaseClient,
   tenantId: string,
   employeeId: string,
-  options?: { limit?: number; unreadOnly?: boolean },
+  options?: { limit?: number; unreadOnly?: boolean; canReview?: boolean },
 ): Promise<Notification[]> {
   let query = supabase
     .from("notifications")
@@ -62,7 +65,39 @@ export async function getNotificationsForEmployee(
     .order("created_at", { ascending: false })
     .limit(options?.limit ?? 50);
 
-  return data ?? [];
+  return withActiveTargets(supabase, tenantId, employeeId, data ?? [], options?.canReview ?? false);
+}
+
+// Batch by type, using the reader's RLS-scoped client. Never infer a target from the message.
+async function withActiveTargets(
+  supabase: SupabaseClient, tenantId: string, employeeId: string,
+  rows: Notification[], canReview: boolean,
+): Promise<Notification[]> {
+  const idsFor = (...types: string[]) => rows.flatMap((row) =>
+    row.target_id && types.includes(row.type) ? [row.target_id] : [],
+  );
+  const leave = canReview ? idsFor("leave_request") : [];
+  const corrections = canReview ? idsFor("correction_request") : [];
+  const entries = idsFor("forgot_clockout", "break_reminder");
+  const [leaves, changes, active] = await Promise.all([
+    leave.length && supabase.from("leave_requests").select("id").eq("tenant_id", tenantId)
+      .in("id", leave).eq("status", "pending").is("deleted_at", null),
+    corrections.length && supabase.from("correction_requests").select("id").eq("tenant_id", tenantId)
+      .in("id", corrections).eq("status", "pending"),
+    entries.length && supabase.from("time_entries").select("id").eq("tenant_id", tenantId)
+      .eq("employee_id", employeeId).in("id", entries).in("status", ["running", "paused"]).is("deleted_at", null),
+  ]);
+
+  const targets = new Map<string, Set<string>>();
+  if (leaves) targets.set("leave_request", new Set(leaves.data?.map(row => row.id)));
+  if (changes) targets.set("correction_request", new Set(changes.data?.map(row => row.id)));
+  if (active) {
+    const ids = new Set<string>(active.data?.map(row => row.id));
+    targets.set("forgot_clockout", ids);
+    targets.set("break_reminder", ids);
+  }
+  return rows.map(row => row.target_id && !targets.get(row.type)?.has(row.target_id)
+    ? { ...row, target_id: null } : row);
 }
 
 /**
@@ -156,15 +191,17 @@ export async function hasRecentNotification(
   employeeId: string,
   type: string,
   sinceIso: string,
+  targetId?: string,
 ): Promise<boolean> {
-  const { data } = await supabase
+  let query = supabase
     .from("notifications")
     .select("id")
     .eq("tenant_id", tenantId)
     .eq("employee_id", employeeId)
     .eq("type", type)
-    .gte("created_at", sinceIso)
-    .limit(1);
+    .gte("created_at", sinceIso);
+  if (targetId) query = query.eq("target_id", targetId);
+  const { data } = await query.limit(1);
 
   return (data?.length ?? 0) > 0;
 }
@@ -195,10 +232,10 @@ export async function getEmployeesWithActiveEntries(
   supabase: SupabaseClient,
   tenantId: string,
   includePaused = true,
-): Promise<(Notification & { clock_in: string; break_minutes: number; first_name: string; last_name: string })[]> {
+): Promise<ActiveEntry[]> {
   const { data, error } = await supabase
     .from("time_entries")
-    .select("employee_id, clock_in, break_minutes, employees!time_entries_employee_id_fkey!inner(first_name, last_name)")
+    .select("id, employee_id, clock_in, break_minutes, employees!time_entries_employee_id_fkey!inner(first_name, last_name)")
     .eq("tenant_id", tenantId)
     .in("status", includePaused ? ["running", "paused"] : ["running"])
     .is("deleted_at", null);
@@ -211,10 +248,11 @@ export async function getEmployeesWithActiveEntries(
   if (!data) return [];
 
   return data.map((row: Record<string, unknown>) => ({
+    id: row.id as string,
     employee_id: row.employee_id as string,
     clock_in: row.clock_in as string,
     break_minutes: row.break_minutes as number,
     first_name: (row.employees as Record<string, unknown>)?.first_name as string,
     last_name: (row.employees as Record<string, unknown>)?.last_name as string,
-  })) as (Notification & { clock_in: string; break_minutes: number; first_name: string; last_name: string })[];
+  }));
 }

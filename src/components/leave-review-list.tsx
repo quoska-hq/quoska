@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ApiResponse } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { ReviewCard, ReviewTargetMissing } from "@/components/review-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check, X } from "lucide-react";
@@ -24,16 +25,18 @@ interface LeaveRequest {
 }
 
 interface LeaveReviewListProps {
+  requestId?: string;
   requests?: LeaveRequest[];
   isLoading?: boolean;
 }
 
-export function LeaveReviewList({ requests, isLoading }: LeaveReviewListProps) {
+export function LeaveReviewList({ requests, isLoading, requestId }: LeaveReviewListProps) {
   const queryClient = useQueryClient();
 
   // Fetch if no data passed in
-  const { data: fetchedRequests, isLoading: fetching, isError } = useQuery<LeaveRequest[]>({
+  const { data: fetchedRequests, isLoading: fetching, isError, isFetchedAfterMount } = useQuery<LeaveRequest[]>({
     queryKey: ["pendingLeaveRequests"],
+    refetchOnMount: requestId ? "always" : true,
     queryFn: async () => {
       const res = await fetch("/api/v1/leave-requests?status=pending");
       const json: ApiResponse<LeaveRequest[]> = await res.json();
@@ -58,19 +61,22 @@ export function LeaveReviewList({ requests, isLoading }: LeaveReviewListProps) {
       return json;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["pendingLeaveRequests"] });
       queryClient.invalidateQueries({ queryKey: ["leaveRequests"] });
       queryClient.invalidateQueries({ queryKey: ["absenceCalendar"] });
     },
   });
 
-  if (loading) return <Skeleton className="h-32 rounded-sm" />;
+  if (loading || (requestId && !requests && !isFetchedAfterMount)) return <Skeleton className="h-32 rounded-sm" />;
 
   if (isError && !requests) {
     return <p role="alert">Anträge konnten nicht geladen werden. Bitte lade die Seite erneut.</p>;
   }
 
+  const missing = requestId && !items.some(item => item.id === requestId);
   if (items.length === 0) {
+    if (missing) return <ReviewTargetMissing />;
     return (
       <Card>
         <CardContent className="py-6 text-center">
@@ -90,9 +96,10 @@ export function LeaveReviewList({ requests, isLoading }: LeaveReviewListProps) {
 
   return (
     <div className="space-y-2">
+      {missing && <ReviewTargetMissing />}
       {reviewMutation.error && <p role="alert" className="text-sm text-red-700">{reviewMutation.error.message}</p>}
       {items.map((req) => (
-        <Card key={req.id} className="shadow-none">
+        <ReviewCard key={req.id} selected={req.id === requestId}>
           <CardContent className="py-3 px-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex-1 min-w-0">
@@ -106,7 +113,7 @@ export function LeaveReviewList({ requests, isLoading }: LeaveReviewListProps) {
                   {fmtDate(req.start_date)} – {fmtDate(req.end_date)}
                 </p>
                 {req.reason && (
-                  <p className="text-xs text-muted-foreground mt-1 break-words">
+                  <p className="text-xs text-muted-foreground mt-1 [overflow-wrap:anywhere]">
                     {req.reason}
                   </p>
                 )}
@@ -135,7 +142,7 @@ export function LeaveReviewList({ requests, isLoading }: LeaveReviewListProps) {
               </div>
             </div>
           </CardContent>
-        </Card>
+        </ReviewCard>
       ))}
     </div>
   );

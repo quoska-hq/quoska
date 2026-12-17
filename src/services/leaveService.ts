@@ -101,7 +101,7 @@ export async function submitLeaveRequest(
       supabase, tenantId, "leave_request",
       "Neuer Urlaubsantrag",
       `${name} möchte ${workDaysCount} Tage Urlaub (${formatDate(data.start_date)} – ${formatDate(data.end_date)})`,
-      nowIso, admin,
+      nowIso, admin, request.id,
     );
   } catch {
     // Notification failures must not break the main flow
@@ -159,7 +159,7 @@ export async function reviewLeaveRequest(
       action === "approve"
         ? `Urlaub genehmigt: ${formatDate(request.start_date)} – ${formatDate(request.end_date)} (${request.work_days_count} Tage)`
         : `Urlaub abgelehnt: ${formatDate(request.start_date)} – ${formatDate(request.end_date)}${reviewNote ? ` — ${reviewNote}` : ""}`,
-      ts, admin,
+      ts, admin, request.id,
     );
   } catch { /* Notification failures must not break main flow */ }
 

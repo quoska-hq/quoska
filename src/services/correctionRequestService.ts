@@ -90,6 +90,7 @@ export async function submitCorrectionRequest(
       `${changeSummary} · Grund: ${reason.trim()}`,
       nowIso,
       admin,
+      request.id,
     );
   } catch {
     // Notification failures must not break the main flow
@@ -162,6 +163,7 @@ export async function approveCorrectionRequest(
       "Deine Korrekturanfrage wurde genehmigt.",
       nowIso,
       admin,
+      request.id,
     );
   } catch {
     // Notification failures must not break the main flow
@@ -218,6 +220,7 @@ export async function rejectCorrectionRequest(
       "Deine Korrekturanfrage wurde abgelehnt.",
       nowIso,
       admin,
+      request.id,
     );
   } catch {
     // Notification failures must not break the main flow

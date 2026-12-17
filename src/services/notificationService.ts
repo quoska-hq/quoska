@@ -61,14 +61,16 @@ export async function sendNotification(
   message: string,
   nowIso: string,
   adminSupabase?: SupabaseClient,
+  targetId?: string,
 ): Promise<ApiResponse<Notification | null>> {
   // Use admin client for cross-employee operations if provided
   const client = adminSupabase ?? supabase;
 
-  // Dedup: check for existing notification of same type within 24h
+  // Distinct requests must each reach the reviewer, even on the same day.
   const sinceIso = subtractHours(nowIso, 24);
+  const requestId = type.startsWith("leave_") || type.startsWith("correction_") ? targetId : undefined;
   const exists = await hasRecentNotification(
-    client, tenantId, employeeId, type, sinceIso,
+    client, tenantId, employeeId, type, sinceIso, requestId,
   );
   if (exists) {
     return success(null); // Already notified recently
@@ -80,6 +82,7 @@ export async function sendNotification(
     type,
     title,
     message,
+    target_id: targetId,
   });
 
   return success(notification);
@@ -96,6 +99,7 @@ export async function notifyManagers(
   message: string,
   nowIso: string,
   adminSupabase?: SupabaseClient,
+  targetId?: string,
 ): Promise<number> {
   // Must use admin client to query managers (RLS blocks employee from seeing managers)
   const client = adminSupabase ?? supabase;
@@ -104,7 +108,7 @@ export async function notifyManagers(
 
   for (const mgr of managers) {
     const result = await sendNotification(
-      supabase, tenantId, mgr.id, type, title, message, nowIso, adminSupabase,
+      supabase, tenantId, mgr.id, type, title, message, nowIso, adminSupabase, targetId,
     );
     if (result.data) sent++;
   }
@@ -124,7 +128,7 @@ export async function listNotifications(
   supabase: SupabaseClient,
   tenantId: string,
   employeeId: string,
-  options?: { limit?: number; unreadOnly?: boolean },
+  options?: { limit?: number; unreadOnly?: boolean; canReview?: boolean },
 ): Promise<ApiResponse<Notification[]>> {
   const notifications = await getNotificationsForEmployee(
     supabase, tenantId, employeeId, options,
@@ -237,7 +241,7 @@ export async function runComplianceNotifications(
           "forgot_clockout",
           "Ausstempeln vergessen?",
           `Du bist seit über 10 Stunden eingestempelt. Ausstempeln vergessen?`,
-          nowIso,
+          nowIso, undefined, entry.id,
         );
         if (notifResult.data) result.forgotClockOuts++;
       }
@@ -252,7 +256,7 @@ export async function runComplianceNotifications(
           "Pause erforderlich",
           tenant.country === "CH" ? "Bitte prüfe deine Pausen. Nach mehr als 5½ Stunden Arbeit sind grundsätzlich mindestens 15 Minuten Pause vorgesehen." :
           "In 15 Minuten ist eine Pause von mindestens 30 Minuten fällig (§4 ArbZG).",
-          nowIso,
+          nowIso, undefined, entry.id,
         );
         if (notifResult.data) result.breakReminders++;
       }

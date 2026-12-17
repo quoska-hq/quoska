@@ -236,7 +236,7 @@ describe("runComplianceNotifications", () => {
 
     expect(result.forgotClockOuts).toBe(1);
     expect(timeEntries.select).toHaveBeenCalledWith(
-      "employee_id, clock_in, break_minutes, employees!time_entries_employee_id_fkey!inner(first_name, last_name)",
+      "id, employee_id, clock_in, break_minutes, employees!time_entries_employee_id_fkey!inner(first_name, last_name)",
     );
   });
 

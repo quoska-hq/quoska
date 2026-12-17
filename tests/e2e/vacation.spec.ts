@@ -52,6 +52,7 @@ test.describe("Vacation Management — Epic 9", () => {
       user_id: empUserId,
       first_name: "Thomas",
       last_name: "Tester",
+      bundesland: "nordrhein-westfalen",
       email: employeeEmail,
       role: "employee",
     });
@@ -331,5 +332,41 @@ test.describe("Vacation Management — Epic 9", () => {
     await loginAsEmployee(page);
     await page.goto("/app/vacation");
     await expect(page.getByText(/abgelehnt/i)).toBeVisible({ timeout: 5_000 });
+  });
+
+  test("separate notifications open the exact pending request on mobile", async ({ page }) => {
+    await loginAsEmployee(page);
+    const ids: string[] = [];
+    for (const date of ["2027-01-11", "2027-01-18"]) {
+      const response = await page.request.post("/api/v1/leave-requests", {
+        data: { start_date: date, end_date: date, type: "urlaub" },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+      ids.push((await response.json()).data.id);
+    }
+
+    await loginAsManager(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/app/notifications");
+    const link = page.getByRole("link", { name: /Urlaubsantrag öffnen.*11\.01\.2027/ });
+    await expect(link).toHaveAttribute("href", `/app/vacation?tab=review&requestId=${ids[0]}`);
+    await expect(page.getByRole("link", { name: /Urlaubsantrag öffnen.*18\.01\.2027/ })).toBeVisible();
+    await link.press("Enter");
+    await expect(page.getByRole("tab", { name: "Offene Anträge" })).toHaveAttribute("aria-selected", "true");
+    const card = page.locator('[data-slot="card"][aria-current="true"]');
+    await expect(card).toContainText("11.01.2027");
+    await expect(card).toBeInViewport();
+    await expect(card).toBeFocused();
+    const targetUrl = page.url();
+    await expect.poll(async () => (await adminClient.from("notifications").select("read")
+      .eq("tenant_id", tenantId).eq("target_id", ids[0]).single()).data?.read).toBe(true);
+    await card.getByRole("button", { name: /Genehmigen/ }).click();
+    await expect(card).toHaveCount(0);
+    await page.goto("/app/notifications");
+    await expect(page.getByRole("link", { name: /Urlaubsantrag öffnen.*18\.01\.2027/ })).toBeVisible();
+    await expect(link).toHaveCount(0);
+    await page.goto(targetUrl);
+    await expect(page.getByText(/nicht mehr offen/)).toBeVisible();
+    await expect(card).toHaveCount(0);
   });
 });

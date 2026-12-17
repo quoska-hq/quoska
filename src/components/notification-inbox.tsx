@@ -9,12 +9,14 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Notification } from "@/types/database";
-import type { NotificationType } from "@/types/notification";
+import Link from "next/link";
+import { notificationTarget } from "@/lib/notification-target";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
+  ArrowRight,
   Bell,
   AlarmClock,
   AlertTriangle,
@@ -79,7 +81,7 @@ export function NotificationInbox() {
       return (json.data as Notification[]) ?? [];
     },
     refetchInterval: 30_000,
-    staleTime: 15_000,
+    refetchOnMount: "always",
   });
 
   const markReadMutation = useMutation({
@@ -137,7 +139,7 @@ export function NotificationInbox() {
   return (
     <div className="space-y-4">
       {unreadCount > 0 && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-slate-700">
             <Badge variant="destructive" className="mr-2">
               {unreadCount}
@@ -158,43 +160,57 @@ export function NotificationInbox() {
       {/* Notification list */}
       <div className="border border-slate-900/15 bg-white">
         {notifications.map((notification, index) => {
-          const IconComponent = getNotificationIcon(notification.type as NotificationType);
+          const IconComponent = getNotificationIcon(notification.type);
           const iconBg = getNotificationIconBg(notification.type);
           const isUnread = !notification.read;
+          const target = notificationTarget(notification);
+          const markRead = () => {
+            if (isUnread) markReadMutation.mutate(notification.id);
+          };
 
           return (
             <div key={notification.id}>
               {index > 0 && <Separator />}
-              <button
-                onClick={() => {
-                  if (isUnread) {
-                    markReadMutation.mutate(notification.id);
-                  }
-                }}
-                className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors hover:bg-muted/50 ${
-                  isUnread ? "bg-primary/5" : "opacity-60"
-                }`}
-              >
-                <div className={`mt-0.5 flex size-8 shrink-0 items-center justify-center border border-current/15 ${iconBg}`}>
-                  <IconComponent className="size-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium truncate">
-                      {notification.title}
-                    </p>
-                    {isUnread && (
-                      <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {notification.message}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {formatRelativeTime(notification.created_at)}
-                  </p>
-                </div>
-              </button>
+              <div className={`flex items-center transition-colors hover:bg-muted/50 ${isUnread ? "bg-brand/[0.035]" : ""}`}>
+                <button
+                  type="button"
+                  disabled={!isUnread}
+                  onClick={markRead}
+                  className="flex min-w-0 flex-1 items-start gap-2 px-3 py-4 text-left [overflow-wrap:anywhere] sm:gap-3 sm:px-4"
+                >
+                  <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center border border-current/15 ${iconBg}`}>
+                    <IconComponent className="size-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className={isUnread ? "text-sm font-semibold" : "text-sm font-medium"}>
+                        {notification.title}
+                      </span>
+                      {isUnread && (
+                        <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {notification.message}
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {formatRelativeTime(notification.created_at)}
+                    </span>
+                  </span>
+                </button>
+                {target && (
+                  <Link
+                    href={target.href}
+                    prefetch={false}
+                    onClick={markRead}
+                    title={target.label}
+                    aria-label={`${target.label} – ${notification.message}`}
+                    className="mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-brand/30 bg-white text-brand transition-colors hover:bg-brand hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:mr-4"
+                  >
+                    <ArrowRight className="size-5" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
             </div>
           );
         })}

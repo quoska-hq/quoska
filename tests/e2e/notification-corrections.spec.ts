@@ -152,6 +152,14 @@ test.describe("Correction Request Notifications — Story 7.2", () => {
       .click();
     await expect(page).toHaveURL(/\/app\/dashboard/, { timeout: 10_000 });
 
+    await page.goto("/app/notifications");
+    const link = page.getByRole("link", { name: /Anfrage prüfen/ });
+    await expect(link).toHaveAttribute("href", `/app/reports?tab=corrections&requestId=${corr!.id}`);
+    await link.click();
+    const selected = page.locator('[data-slot="card"][aria-current="true"]');
+    await expect(selected).toContainText("Eva Mitarbeiterin");
+    await expect(selected.getByRole("button", { name: "Genehmigen" })).toBeVisible();
+
     const res = await page.request.patch(
       `/api/v1/corrections/${corr!.id}`,
       {

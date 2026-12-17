@@ -15,6 +15,8 @@ import { LeaveRequestList } from "@/components/leave-request-list";
 import { LeaveReviewList } from "@/components/leave-review-list";
 import { AbsenceCalendar } from "@/components/absence-calendar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSearchParams } from "next/navigation";
+import { requestIdFromParam } from "@/lib/notification-target";
 import { PageHeader } from "@/components/page-header";
 
 export default function VacationPage() {
@@ -31,6 +33,10 @@ export default function VacationPage() {
   const role = authInfo?.role ?? "employee";
   const isManager = role === "admin" || role === "manager";
 
+  const params = useSearchParams();
+  const initialTab = isManager && params.get("tab") === "review" ? "review" : "requests";
+  const requestId = initialTab === "review" ? requestIdFromParam(params.get("requestId")) : undefined;
+
   return (
     <div>
       <PageHeader title="Urlaub" description="Urlaubsanträge und Übersicht" />
@@ -40,7 +46,7 @@ export default function VacationPage() {
         <LeaveBalanceWidget />
       </div>
 
-      <Tabs defaultValue="requests">
+      <Tabs key={requestId ?? initialTab} defaultValue={initialTab}>
         <TabsList className="mb-4 max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs">
           <TabsTrigger value="requests">Meine Anträge</TabsTrigger>
           {isManager && <TabsTrigger value="review">Offene Anträge</TabsTrigger>}
@@ -56,7 +62,7 @@ export default function VacationPage() {
 
         {isManager && (
           <TabsContent value="review">
-            <LeaveReviewList />
+            <LeaveReviewList requestId={requestId} />
           </TabsContent>
         )}
 
