@@ -153,7 +153,7 @@ async function handlePost(request: Request) {
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
-        { data: null, error: err.errors[0].message },
+        { data: null, error: err.issues[0]?.message ?? "Ungültige Eingabe" },
         { status: 400 },
       );
     }

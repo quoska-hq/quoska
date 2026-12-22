@@ -33,8 +33,7 @@ export const notificationListSchema = z.object({
   unread_only: z
     .enum(["true", "false"])
     .transform((v) => v === "true")
-    .optional()
-    .default("false"),
+    .default(false),
 });
 
 export type NotificationListInput = z.infer<typeof notificationListSchema>;

@@ -1,6 +1,6 @@
 [package]
 name = "quoska-desktop"
-version = "0.1.4"
+version = "0.1.5"
 description = "Quoska Desktop – Stempeluhr für den Arbeitsplatz"
 authors = ["Quoska"]
 edition = "2021"
